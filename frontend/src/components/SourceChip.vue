@@ -4,7 +4,10 @@ import { api, toApiError } from '@/api/client'
 import type { Source, SourceDetail } from '@/api/types'
 import AppIcon from './AppIcon.vue'
 
-const props = defineProps<{ source: Source; number?: number }>()
+const props = withDefaults(defineProps<{ source: Source; number?: number; isCited?: boolean }>(), {
+  number: undefined,
+  isCited: true,
+})
 const isOpen = defineModel<boolean>('open', { default: false })
 
 const detail = ref<SourceDetail | null>(null)
@@ -34,11 +37,14 @@ watch(
     <button
       type="button"
       class="chip"
+      :class="{ 'is-cited': isCited }"
       :aria-expanded="isOpen"
       :aria-controls="previewId"
       @click="isOpen = !isOpen"
     >
-      <span v-if="number" class="text-red font-bold tabular-nums">{{ number }}</span>
+      <span v-if="number" class="number">
+        {{ number }}<span class="sr-only">{{ isCited ? ', zitiert' : ', nicht zitiert' }}</span>
+      </span>
       <span class="min-w-0 flex-1 text-left">
         <span class="block font-semibold break-words">
           {{ fileName }}<template v-if="source.page">, Seite {{ source.page }}</template>
@@ -73,15 +79,42 @@ watch(
   width: 100%;
   min-height: 2.75rem;
   padding: 0.6rem 0.75rem;
-  border: 1px solid var(--line);
+  border: 1px solid transparent;
+  border-radius: 0.625rem;
+  color: var(--muted);
+  transition:
+    background-color 200ms,
+    border-color 200ms,
+    color 200ms;
+}
+
+.chip.is-cited {
+  border-color: color-mix(in oklab, var(--accent) 40%, var(--line));
+  background: var(--raised);
+  color: var(--ink);
+}
+
+.number {
+  min-width: 1.5rem;
   border-radius: 0.375rem;
-  background: var(--sheet);
-  transition: border-color 150ms;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.3rem;
+  text-align: center;
+  transition:
+    background-color 200ms,
+    color 200ms;
+}
+
+.is-cited .number {
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .chip:hover,
 .chip[aria-expanded='true'] {
-  border-color: var(--red);
+  border-color: var(--accent);
 }
 
 .preview {

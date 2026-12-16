@@ -1,7 +1,9 @@
 .git
 .venv
 .env
+.claude
 data
 storage
+frontend
 tests
 **/__pycache__

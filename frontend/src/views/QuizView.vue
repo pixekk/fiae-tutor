@@ -119,7 +119,7 @@ function submit(): void {
         class="with-margin pb-12"
       >
         <div class="min-w-0">
-          <h2 class="text-red mb-3 text-xl font-bold">Bewertung</h2>
+          <h2 class="text-accent mb-3 text-xl font-bold">Bewertung</h2>
           <p v-if="!quiz.grade" class="text-muted" role="status">Liest deine Antwort</p>
           <!-- eslint-disable-next-line vue/no-v-html -->
           <div class="prose" v-html="gradeHtml"></div>

@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     ollama_url: str = "http://localhost:11434"
-    llm_model: str = "qwen3:8b"
+    llm_model: str = "gemma4:12b"
     embed_model: str = "bge-m3"
     llm_num_ctx: int = 8192
     llm_temperature: float = 0.2

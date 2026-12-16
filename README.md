@@ -1,1 +1,249 @@
 # fiae-tutor
+
+Ein lokales RAG-System zum Lernen für die IHK-Abschlussprüfungen (Fachinformatiker Anwendungsentwicklung,
+AP1 und AP2). Du stellst Fragen zu deinen eigenen Unterlagen und bekommst Antworten mit Quelle und Seite.
+Im Lernmodus zieht das System eine Aufgabe, wartet auf deine Antwort und bewertet sie.
+
+Die Pipeline ist selbst gebaut, ohne LangChain oder LlamaIndex. Ziel ist, zu verstehen, wie RAG funktioniert.
+
+> **Unterlagen gehören nur nach `data/`.** Der Ordner steht in der `.gitignore`, ebenso alles, was daraus
+> entsteht (OCR, Chunks, Embeddings, Index). Prüfungen und Unterrichtsmaterial sind meist urheberrechtlich
+> geschützt und dürfen nicht in dieses öffentliche Repo, auch nicht als Testdaten oder Screenshots.
+
+## Architektur
+
+```mermaid
+flowchart LR
+    Nutzer -->|HTTPS| CF[Cloudflare<br>Access + Tunnel]
+    subgraph Homelab[Homelab-Host, docker compose]
+        Caddy[frontend<br>Caddy + Vue] -->|/api| API[backend<br>FastAPI]
+        API --> Qdrant[(Qdrant)]
+        Data[/data/] --> API
+    end
+    CF --> Caddy
+    subgraph PC[GPU-PC]
+        Ollama[Ollama<br>gemma4:12b, bge-m3]
+    end
+    API -->|Tailscale| Ollama
+```
+
+| Pfad | Aufgabe |
+|---|---|
+| `fiae_tutor/loaders.py` | Dateien lesen, OCR, Kopf- und Fußzeilen entfernen |
+| `fiae_tutor/metadata.py` | Prüfungsteil, Jahr und Art erkennen |
+| `fiae_tutor/structure.py`, `chunking.py` | Aufgaben und Überschriften erkennen, Text zerlegen |
+| `fiae_tutor/ingest.py`, `state.py` | inkrementelles Einlesen über Datei-Hashes |
+| `fiae_tutor/store.py`, `bm25.py`, `retrieval.py` | Vektorsuche, Stichwortsuche, Fusion, Reranking |
+| `fiae_tutor/prompts.py`, `rag.py` | Prompts und Antwort mit Quellen |
+| `fiae_tutor/quiz.py` | Lernmodus |
+| `fiae_tutor/evaluation.py` | Trefferquote messen |
+| `fiae_tutor/api/` | REST-API, Anmeldung, Rate-Limit |
+| `fiae_tutor/cli.py` | Kommandozeile |
+| `frontend/` | Vue 3, TypeScript, Tailwind |
+
+## Schnellstart
+
+Voraussetzungen: Docker mit Compose ab 2.24 und ein Rechner mit [Ollama](https://ollama.com).
+
+```bash
+# auf dem Rechner mit Ollama
+ollama pull gemma4:12b
+ollama pull bge-m3
+
+# auf dem Rechner mit Docker
+git clone https://github.com/pixekk/fiae-tutor.git
+cd fiae-tutor
+cp .env.example .env        # OLLAMA_URL und ADMIN_EMAIL anpassen
+mkdir -p data               # eigene Unterlagen hier ablegen
+docker compose up -d --build
+docker compose exec backend fiae ingest
+```
+
+Danach läuft die Oberfläche unter <http://localhost:8080>.
+
+### Unterlagen ablegen
+
+Unterstützt werden PDF, DOCX, Markdown und TXT, auch in Unterordnern. Teil und Jahr erkennt das System am
+Pfad, notfalls an der ersten Seite. Bewährt hat sich:
+
+```
+data/
+├── AP1/2023 Herbst/Aufgaben.pdf
+├── AP1/2023 Herbst/Loesungen.pdf
+├── AP2/2023 Sommer/...
+└── Netzwerke/Subnetting.md
+```
+
+Damit der Lernmodus eine Lösung findet, muss „Lösung“ im Dateinamen oder Ordner stehen, und Teil, Jahr und
+Termin müssen zur Aufgabe passen. Lösungen in derselben Datei funktionieren auch.
+
+### Kommandozeile
+
+Im Container jeweils mit `docker compose exec backend` davor.
+
+| Befehl | Wirkung |
+|---|---|
+| `fiae ingest` | neue und geänderte Dateien einlesen, gelöschte entfernen (`--force`: alles neu) |
+| `fiae ask "Frage"` | Frage stellen, ohne Frage startet ein Dialog (`--teil AP1 --jahr 2023 --context`) |
+| `fiae quiz "Thema"` | Aufgabe üben |
+| `fiae chunks data/datei.pdf` | zeigen, wie eine Datei zerlegt wird, braucht weder Ollama noch Qdrant |
+| `fiae eval` | Trefferquote messen |
+| `fiae status` | Index und Verbindungen prüfen |
+
+## Wie es funktioniert
+
+RAG heißt: Das Sprachmodell antwortet nicht aus dem Gedächtnis, sondern bekommt passende Textstellen
+mitgeliefert. Beim Einlesen wird der Index aufgebaut, bei jeder Frage wird darin gesucht.
+
+### 1. Lesen und OCR
+
+PDFs werden seitenweise gelesen. Zeigt eine Seite etwas an, enthält aber kaum Text, gilt sie als gescannt und
+läuft durch `ocrmypdf`. Das Ergebnis wird unter dem Hash der Datei gespeichert, damit die langsame OCR nur
+einmal nötig ist.
+
+### 2. Chunking
+
+Ein Embedding fasst einen Text in einem einzigen Vektor zusammen. Bei einer ganzen Prüfung verschwimmen darin
+alle Themen, bei einzelnen Sätzen fehlt der Zusammenhang. Deshalb:
+
+1. Jede Aufgabe („1. Aufgabe“, „Aufgabe 3“, „2. Handlungsschritt“) und jede Überschrift beginnt einen Abschnitt.
+2. Sehr kurze Nachbarabschnitte werden zusammengelegt, Aufgaben nie.
+3. Zu lange Abschnitte werden geteilt, bevorzugt vor einer Teilaufgabe, dann am Absatz, dann am Satzende.
+4. Aufeinanderfolgende Chunks überlappen sich, damit an der Schnittkante nichts verloren geht.
+
+Vor dem Einbetten bekommt jeder Chunk eine Kopfzeile wie `AP2 | Sommer 2023 | 2. Aufgabe`.
+
+### 3. Embedding
+
+`bge-m3` macht aus jedem Chunk einen Vektor mit 1024 Zahlen. Texte mit ähnlicher Bedeutung zeigen in eine
+ähnliche Richtung, auch wenn sie andere Wörter benutzen. Qdrant speichert die Vektoren mit den Metadaten.
+
+### 4. Retrieval
+
+- **Dense:** Die Frage wird ebenfalls eingebettet, Qdrant liefert die ähnlichsten Vektoren (Kosinus).
+- **BM25:** Stichwortsuche für exakte Begriffe wie „RAID 5“ oder „3NF“. Deutsche Wörter werden auf den Stamm
+  gekürzt. Zusammengesetzte Wörter werden nicht getrennt, „Sicherung“ findet „Datensicherung“ also nur über Dense.
+- **Hybrid (Standard):** Reciprocal Rank Fusion verbindet beide Ranglisten anhand der Plätze.
+- **Reranking (optional):** Das Sprachmodell liest die Kandidaten und sortiert sie neu. Genauer, aber langsamer.
+
+### 5. Antwort
+
+Die besten Chunks landen nummeriert im Prompt. Das Modell soll jede Aussage belegen und sagen, wenn die
+Antwort fehlt. Ist schon der beste Treffer zu unähnlich (`MIN_SCORE`), wird es gar nicht erst gefragt. Bei
+Folgefragen formuliert das Modell die Frage zuerst so um, dass sie ohne den Verlauf verständlich ist.
+
+Eine Garantie ist das nicht. Sprachmodelle machen Fehler, deshalb sind die Quellen anklickbar.
+
+## Stellschrauben
+
+Alle Werte stehen in der `.env`, nach einer Änderung `docker compose up -d` ausführen.
+
+| Variable | Standard | Wirkung |
+|---|---|---|
+| `LLM_MODEL` | `gemma4:12b` | Modell für Antworten |
+| `EMBED_MODEL` | `bge-m3` | Embedding-Modell, ein Wechsel erfordert einen neuen Ingest |
+| `LLM_NUM_CTX` | `8192` | Kontextfenster in Tokens, mehr braucht mehr VRAM |
+| `CHUNK_SIZE` | `1500` | maximale Zeichen pro Chunk, kleiner sucht genauer, größer erhält mehr Zusammenhang |
+| `CHUNK_OVERLAP` | `200` | Überlappung in Zeichen |
+| `TOP_K` | `6` | Chunks im Prompt |
+| `CANDIDATES` | `24` | Kandidaten je Suche vor Fusion und Reranking |
+| `RETRIEVAL_MODE` | `hybrid` | `dense`, `bm25` oder `hybrid` |
+| `RERANK` | `false` | Reranking durch das Sprachmodell |
+| `MIN_SCORE` | `0.3` | Mindestähnlichkeit, darunter heißt es „steht nicht in den Unterlagen“ |
+
+Nach einer Änderung an Chunk-Größe, Überlappung oder Embedding-Modell baut der nächste `fiae ingest` den Index
+neu auf. `MIN_SCORE` ist ein Startwert und sollte mit echten Unterlagen überprüft werden.
+
+**VRAM:** `gemma4:12b` (rund 8 GB), `bge-m3` (gut 1 GB) und das Kontextfenster füllen eine RTX 3060 mit 12 GB
+fast aus. `ollama ps` zeigt, ob ein Teil auf der CPU läuft. Dann hilft ein kleineres `LLM_NUM_CTX`,
+`gemma4:12b-it-qat` oder ein kleineres Modell.
+
+### Messen statt raten
+
+```bash
+cp eval.example.yaml data/eval.yaml   # Fragen und Dateinamen anpassen
+docker compose exec backend fiae eval
+```
+
+Die Ausgabe vergleicht `dense`, `bm25` und `hybrid`. Hit@k ist der Anteil der Fragen, bei denen die richtige
+Quelle unter den ersten k Treffern ist. MRR berücksichtigt zusätzlich, wie weit oben sie steht. Immer nur eine
+Stellschraube ändern und neu messen.
+
+## Deployment im Homelab
+
+Frontend, Backend und Qdrant laufen auf einem kleinen Host ohne GPU, zum Beispiel in einer Proxmox-VM. Ollama
+bleibt auf dem GPU-PC. Ist der aus, zeigt die Oberfläche „Modell gerade offline“ und macht von selbst weiter,
+sobald er wieder da ist.
+
+### 1. Ollama über Tailscale erreichbar machen
+
+1. Tailscale auf dem GPU-PC und dem Docker-Host installieren und im selben Tailnet anmelden.
+2. Ollama hört standardmäßig nur auf `localhost`. Auf dem GPU-PC die Umgebungsvariable `OLLAMA_HOST` auf
+   `0.0.0.0:11434` setzen und Ollama neu starten.
+   - Windows (PowerShell): `setx OLLAMA_HOST "0.0.0.0:11434"`, danach Ollama im Infobereich beenden und neu öffnen
+   - Linux: `sudo systemctl edit ollama`, dort `Environment="OLLAMA_HOST=0.0.0.0:11434"` unter `[Service]`
+3. **Ollama hat keine Anmeldung.** Port 11434 deshalb in der Firewall nur für das Tailscale-Netz
+   `100.64.0.0/10` freigeben und nie im Router weiterleiten. Windows, als Administrator:
+   ```powershell
+   New-NetFirewallRule -DisplayName "Ollama über Tailscale" -Direction Inbound -Protocol TCP -LocalPort 11434 -RemoteAddress 100.64.0.0/10 -Action Allow
+   ```
+   Hat Windows beim ersten Start schon eine breitere Regel für Ollama angelegt, diese entfernen.
+4. In der `.env` auf dem Docker-Host `OLLAMA_URL=http://<tailscale-name>:11434` eintragen und prüfen:
+   ```bash
+   docker compose exec backend fiae status
+   ```
+   Löst der Container den Namen nicht auf, hilft die feste `100.x.y.z`-Adresse aus `tailscale ip -4`.
+
+### 2. Cloudflare Tunnel und Access
+
+1. Im Cloudflare-Dashboard unter Zero Trust einen Tunnel anlegen und das Token als `TUNNEL_TOKEN` in die
+   `.env` eintragen.
+2. Im Tunnel einen öffentlichen Hostnamen anlegen, Ziel ist `http://frontend:80`.
+3. Für denselben Hostnamen eine Access-Anwendung (Self-hosted) anlegen, mit einer Regel, die nur bestimmte
+   E-Mail-Adressen zulässt. **Erst danach den Tunnel starten**, sonst ist die Seite offen im Netz:
+   ```bash
+   docker compose --profile tunnel up -d
+   ```
+4. Empfohlen: `CF_ACCESS_TEAM_DOMAIN` (`<team>.cloudflareaccess.com`) und `CF_ACCESS_AUD` (Application Audience
+   Tag der Anwendung) setzen. Das Backend prüft dann bei jeder Anfrage das signierte JWT.
+
+Ohne Schritt 4 vertraut die App dem Header `Cf-Access-Authenticated-User-Email`. Den kann jeder fälschen, der
+den Port direkt erreicht, und sich so als Admin ausgeben. Deshalb ist der Port standardmäßig nur auf dem Host
+selbst offen (`BIND_ADDRESS=127.0.0.1`). Wer ihn mit `0.0.0.0` im Heimnetz freigibt, sollte die JWT-Prüfung
+einschalten. Dann klappt der Zugriff allerdings nur noch über Cloudflare.
+
+Dokumente verwalten darf nur `ADMIN_EMAIL`. Das Rate-Limit gilt pro E-Mail-Adresse (`RATE_LIMIT_PER_MINUTE`).
+
+## Entwicklung
+
+Backend mit Python ab 3.12 und [uv](https://docs.astral.sh/uv/):
+
+```bash
+uv sync
+uv run pytest
+uv run fiae serve
+```
+
+Ohne Docker genügt `QDRANT_URL=storage/qdrant`, dann läuft Qdrant eingebettet. Das erlaubt nur einen Prozess
+gleichzeitig. Für gescannte PDFs muss `ocrmypdf` mit dem Sprachpaket `deu` installiert sein.
+
+Frontend mit Node 24:
+
+```bash
+cd frontend
+npm ci
+cp .env.example .env    # DEV_USER_EMAIL ersetzt lokal den Cloudflare-Header
+npm run dev
+npm run lint
+npm test
+```
+
+Die TypeScript-Typen entstehen aus den Pydantic-Modellen. Nach einer Änderung an der API `npm run generate:api`
+ausführen, ein Test erinnert daran. Alle Tests laufen ohne GPU und mit frei erfundenen Texten.
+
+## Ausblick: Fine-Tuning
+
+Später sollen aus den Unterlagen Frage-Antwort-Paare entstehen, mit denen ein Modell per QLoRA trainiert wird.
+Dafür ist schon vorgesorgt: `VectorStore.all_chunks()` liefert alle Chunks mit Metadaten, der Lernmodus ordnet
+Aufgaben und Lösungen einander zu, und ein fertiges Modell lässt sich in Ollama importieren und über
+`LLM_MODEL` einsetzen. Trainingsdaten und Modelle sind bereits in der `.gitignore`.

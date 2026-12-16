@@ -1,0 +1,64 @@
+# Vorlage für den Retrieval-Test.
+#
+#   cp eval.example.yaml data/eval.yaml
+#
+# Dann die Fragen und Dateinamen an die eigenen Unterlagen anpassen. data/ ist in der .gitignore,
+# die echte Fragendatei bleibt also lokal. Bitte auch dort in eigenen Worten formulieren.
+#
+# expected: Es genügt, wenn EINE der Quellen gefunden wird.
+#   file: Pfad relativ zu data/, * ist ein Platzhalter
+#   page: optional, nur bei PDFs sinnvoll
+# part und year: optional, schränken die Suche wie die Filter in der Oberfläche ein
+
+questions:
+  - question: Worin unterscheiden sich Router und Switch?
+    expected:
+      - file: "Netzwerke/*.pdf"
+
+  - question: Wie berechnet man die Anzahl nutzbarer Hosts in einem Subnetz?
+    expected:
+      - file: "Netzwerke/Subnetting.pdf"
+        page: 3
+
+  - question: Wann ist eine Tabelle in der dritten Normalform?
+    expected:
+      - file: "Datenbanken/Normalisierung.pdf"
+
+  - question: Was bewirkt ein LEFT JOIN im Vergleich zu einem INNER JOIN?
+    expected:
+      - file: "Datenbanken/SQL*.pdf"
+
+  - question: Welche Arten der Datensicherung gibt es und wie unterscheiden sie sich?
+    expected:
+      - file: "IT-Sicherheit/Datensicherung.md"
+
+  - question: Was bedeuten Vertraulichkeit, Integrität und Verfügbarkeit?
+    expected:
+      - file: "IT-Sicherheit/*"
+
+  - question: Wie läuft ein Sprint in Scrum ab?
+    expected:
+      - file: "Projektmanagement/Scrum.docx"
+
+  - question: Wie ermittelt man den kritischen Pfad in einem Netzplan?
+    expected:
+      - file: "Projektmanagement/Netzplan*.pdf"
+
+  - question: Wofür verwendet man ein Aktivitätsdiagramm?
+    expected:
+      - file: "UML/*.pdf"
+
+  - question: Was ist der Unterschied zwischen einer abstrakten Klasse und einem Interface?
+    expected:
+      - file: "Programmierung/OOP.md"
+
+  - question: Aufgabe, in der ein Algorithmus als Pseudocode geschrieben werden soll
+    part: AP2
+    expected:
+      - file: "AP2/*"
+
+  - question: Aufgabe zum Vergleich von Angeboten mit einer Nutzwertanalyse
+    part: AP1
+    year: 2022
+    expected:
+      - file: "AP1/2022*"

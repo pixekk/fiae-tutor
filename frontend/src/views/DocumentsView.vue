@@ -76,7 +76,7 @@ onBeforeUnmount(store.stopPolling)
           <button
             v-if="isConfirming"
             type="button"
-            class="text-muted hover:text-blue min-h-11"
+            class="text-muted hover:text-accent min-h-11"
             @click="isConfirming = false"
           >
             Abbrechen

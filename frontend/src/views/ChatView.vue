@@ -60,7 +60,7 @@ onMounted(scrollToEnd)
             >
               <button
                 type="button"
-                class="text-blue w-full py-3 text-left leading-snug font-semibold enabled:hover:underline disabled:opacity-60"
+                class="text-accent w-full py-3 text-left leading-snug font-semibold enabled:hover:underline disabled:opacity-60"
                 :disabled="!health.isOnline"
                 @click="ask(example)"
               >
@@ -84,7 +84,7 @@ onMounted(scrollToEnd)
         <div>
           <button
             type="button"
-            class="text-muted hover:text-blue min-h-11 text-[0.95rem] underline underline-offset-4"
+            class="text-muted hover:text-accent min-h-11 text-[0.95rem] underline underline-offset-4"
             @click="chat.clear"
           >
             Verlauf löschen

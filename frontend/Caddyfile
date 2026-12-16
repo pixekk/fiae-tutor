@@ -1,0 +1,25 @@
+# HTTPS übernimmt Cloudflare, deshalb reicht hier HTTP.
+:80 {
+	handle /api/* {
+		# flush_interval -1 reicht gestreamte Antworten sofort durch.
+		reverse_proxy backend:8000 {
+			flush_interval -1
+		}
+	}
+
+	handle {
+		root * /srv
+		encode gzip
+		header {
+			Content-Security-Policy "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+			X-Content-Type-Options nosniff
+			Referrer-Policy no-referrer
+		}
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@pages not path /assets/*
+		header @pages Cache-Control no-cache
+		try_files {path} /index.html
+		file_server
+	}
+}

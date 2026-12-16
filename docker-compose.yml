@@ -1,5 +1,15 @@
 services:
-  app:
+  frontend:
+    build: ./frontend
+    ports:
+      # Einziger Port nach außen. Standard: nur auf dem Host selbst erreichbar.
+      - "${BIND_ADDRESS:-127.0.0.1}:${PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  backend:
     build: .
     env_file:
       - path: .env
@@ -8,13 +18,15 @@ services:
       QDRANT_URL: http://qdrant:6333
       DATA_DIR: /data
       STORAGE_DIR: /storage
-    ports:
-      - "127.0.0.1:8000:8000"
     volumes:
       - ./data:/data:ro
       - app_storage:/storage
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/api/health', timeout=15)"]
+      interval: 60s
+      timeout: 20s
+      start_period: 60s
+      start_interval: 3s
     depends_on:
       - qdrant
     restart: unless-stopped
@@ -23,10 +35,19 @@ services:
     image: qdrant/qdrant:v1.20.1
     environment:
       QDRANT__TELEMETRY_DISABLED: "true"
-    ports:
-      - "127.0.0.1:6333:6333"
     volumes:
       - qdrant_data:/qdrant/storage
+    restart: unless-stopped
+
+  # Startet nur mit: docker compose --profile tunnel up -d
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel"]
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on:
+      - frontend
     restart: unless-stopped
 
 volumes:

@@ -9,6 +9,9 @@ defineEmits<{ retry: [] }>()
 
 const openSources = ref<Record<string, boolean>>({})
 const sourceList = useTemplateRef<HTMLElement>('sourceList')
+const cited = computed(
+  () => new Set([...props.turn.answer.matchAll(/\[(\d{1,2})\]/g)].map((match) => Number(match[1]))),
+)
 const html = computed(() => renderMarkdown(props.turn.answer, props.turn.sources.length))
 
 async function showCitation(event: MouseEvent): Promise<void> {
@@ -26,7 +29,7 @@ async function showCitation(event: MouseEvent): Promise<void> {
 <template>
   <article class="with-margin py-7">
     <div class="min-w-0">
-      <h2 class="text-blue mb-3 max-w-[52ch] text-xl leading-snug font-bold break-words">
+      <h2 class="mb-3 max-w-[52ch] text-xl leading-snug font-bold break-words">
         {{ turn.question }}
       </h2>
       <p v-if="isActive && !turn.answer" class="searching text-muted" role="status">
@@ -43,8 +46,17 @@ async function showCitation(event: MouseEvent): Promise<void> {
     </div>
     <aside v-if="turn.sources.length" class="mt-5 min-w-0 lg:mt-0" aria-label="Quellen">
       <ol ref="sourceList" class="grid gap-2">
-        <li v-for="(source, index) in turn.sources" :key="source.id">
-          <SourceChip v-model:open="openSources[source.id]" :source="source" :number="index + 1" />
+        <li
+          v-for="(source, index) in turn.sources"
+          :key="source.id"
+          class="scroll-mt-32 scroll-mb-48"
+        >
+          <SourceChip
+            v-model:open="openSources[source.id]"
+            :source="source"
+            :number="index + 1"
+            :is-cited="cited.has(index + 1)"
+          />
         </li>
       </ol>
     </aside>

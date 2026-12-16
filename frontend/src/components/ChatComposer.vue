@@ -35,7 +35,7 @@ function submitOnEnter(event: KeyboardEvent): void {
 </script>
 
 <template>
-  <form class="bg-sheet pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]" @submit.prevent="submit">
+  <form class="bg-bg pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]" @submit.prevent="submit">
     <HealthNotice />
     <textarea
       ref="input"

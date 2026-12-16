@@ -63,7 +63,7 @@ class FakeOllama:
             events = [{"message": {"content": character}} for character in self.reply]
             events.append({"message": {"content": ""}, "done": True})
             return httpx.Response(200, text="\n".join(json.dumps(event) for event in events))
-        return httpx.Response(200, json={"models": [{"name": "qwen3:8b"}, {"name": "bge-m3:latest"}]})
+        return httpx.Response(200, json={"models": [{"name": "gemma4:12b"}, {"name": "bge-m3:latest"}]})
 
     @staticmethod
     def vector(text: str) -> list[float]:

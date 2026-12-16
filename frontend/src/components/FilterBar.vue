@@ -33,12 +33,12 @@ const store = useSessionStore()
   min-width: 0;
   padding-inline: 0.4rem;
   border: 1px solid var(--line);
-  border-radius: 0.375rem;
-  background: var(--sheet);
+  border-radius: 0.625rem;
+  background: var(--raised);
   transition: border-color 150ms;
 }
 
 .filter:hover {
-  border-color: var(--blue);
+  border-color: var(--accent);
 }
 </style>

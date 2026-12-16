@@ -192,7 +192,7 @@ def test_ollama_errors_are_explained(settings):
     with pytest.raises(TutorError, match="nicht erreichbar"):
         Ollama(settings, httpx.MockTransport(offline)).embed(["Text"])
     missing = Ollama(settings, httpx.MockTransport(lambda request: httpx.Response(404, json={"error": "x"})))
-    with pytest.raises(TutorError, match="ollama pull qwen3:8b"):
+    with pytest.raises(TutorError, match="ollama pull gemma4:12b"):
         missing.complete([])
 
 
