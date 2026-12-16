@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest'
+import { renderMarkdown } from './markdown'
+
+describe('renderMarkdown', () => {
+  it('macht nur vorhandene Quellennummern klickbar', () => {
+    const html = renderMarkdown('Stimmt [1][2], aber nicht [3].', 2)
+    expect(html.match(/data-source="\d"/g)).toEqual(['data-source="1"', 'data-source="2"'])
+    expect(html).toContain('[3]')
+  })
+
+  it('lässt Array-Zugriffe im Code in Ruhe', () => {
+    expect(renderMarkdown('`liste[1]`', 2)).not.toContain('data-source')
+  })
+
+  it('gibt HTML, Bilder und Skript-Links nicht aktiv aus', () => {
+    const html = renderMarkdown(
+      '<img src=x onerror=alert(1)> ![x](https://example.com/x.png) [y](javascript:alert(1))',
+    )
+    const container = document.createElement('div')
+    container.innerHTML = html
+    expect(container.querySelector('img')).toBeNull()
+    expect(container.querySelector('a[href^="javascript"]')).toBeNull()
+  })
+
+  it('hebt Code hervor', () => {
+    expect(renderMarkdown('```sql\nSELECT 1;\n```')).toContain('hljs-keyword')
+  })
+})
