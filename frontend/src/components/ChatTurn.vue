@@ -37,7 +37,9 @@ async function showCitation(event: MouseEvent): Promise<void> {
 <template>
   <article class="with-margin py-7">
     <div class="min-w-0">
-      <h2 class="mb-3 max-w-[52ch] text-xl leading-snug font-bold break-words">
+      <h2
+        class="bg-sunken mb-5 ml-auto w-fit max-w-[85%] rounded-2xl px-4 py-2.5 font-normal tracking-normal text-wrap break-words whitespace-pre-wrap"
+      >
         {{ turn.question }}
       </h2>
       <p v-if="isActive && !turn.answer" class="searching text-muted" role="status">

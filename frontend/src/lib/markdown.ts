@@ -5,6 +5,7 @@ import css from 'highlight.js/lib/languages/css'
 import java from 'highlight.js/lib/languages/java'
 import javascript from 'highlight.js/lib/languages/javascript'
 import json from 'highlight.js/lib/languages/json'
+import kotlin from 'highlight.js/lib/languages/kotlin'
 import php from 'highlight.js/lib/languages/php'
 import python from 'highlight.js/lib/languages/python'
 import sql from 'highlight.js/lib/languages/sql'
@@ -19,6 +20,7 @@ const languages = {
   java,
   javascript,
   json,
+  kotlin,
   php,
   python,
   sql,
@@ -50,6 +52,11 @@ markdown.renderer.rules.citation = (tokens, index) => {
   return `<button type="button" class="citation" data-source="${number}" aria-label="Quelle ${number} anzeigen">${number}</button>`
 }
 
+// Das Modell schreibt Quellen oft direkt hinter das Ende eines Codeblocks. Markdown erkennt das Ende
+// dann nicht und zeigt den Rest der Antwort als Code an.
+const CITATION_AFTER_FENCE = /^([ \t]*)(```|~~~)[ \t]*((?:\[\d{1,2}\][ \t.,]*)+)$/gm
+
 export function renderMarkdown(text: string, sourceCount = 0): string {
-  return markdown.render(text, { sourceCount })
+  const repaired = text.replace(CITATION_AFTER_FENCE, '$1$2\n\n$1$3')
+  return markdown.render(repaired, { sourceCount })
 }

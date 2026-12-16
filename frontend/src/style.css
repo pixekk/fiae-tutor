@@ -18,6 +18,8 @@
   --red: #b4232f;
   --red-soft: #fbeaec;
   --green: #17704a;
+  --blue: #1d5fbf;
+  --amber: #8f4d00;
 }
 
 [data-theme='dark'] {
@@ -35,6 +37,8 @@
   --red: #ff9aa2;
   --red-soft: #32191e;
   --green: #8fdcb4;
+  --blue: #8cc4ff;
+  --amber: #f0c084;
 }
 
 @theme inline {
@@ -364,10 +368,18 @@
     color: var(--green);
   }
 
+  .hljs-title,
+  .hljs-attr,
+  .hljs-attribute,
+  .hljs-property {
+    color: var(--blue);
+  }
+
   .hljs-number,
   .hljs-literal,
-  .hljs-type {
-    color: var(--accent);
+  .hljs-type,
+  .hljs-meta {
+    color: var(--amber);
   }
 }
 

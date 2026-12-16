@@ -22,6 +22,13 @@ describe('renderMarkdown', () => {
     expect(container.querySelector('a[href^="javascript"]')).toBeNull()
   })
 
+  it('beendet einen Codeblock auch mit Quelle direkt hinter dem Ende', () => {
+    const html = renderMarkdown('```kotlin\nclass Beet\n``` [1][2]\n\n**Weiter**', 2)
+    expect(html).toContain('<strong>Weiter</strong>')
+    expect(html.match(/data-source/g)).toHaveLength(2)
+    expect(html).toContain('hljs-keyword')
+  })
+
   it('hebt Code hervor', () => {
     expect(renderMarkdown('```sql\nSELECT 1;\n```')).toContain('hljs-keyword')
   })

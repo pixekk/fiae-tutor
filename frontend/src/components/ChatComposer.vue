@@ -38,6 +38,15 @@ function submitOnEnter(event: KeyboardEvent): void {
 <template>
   <form class="bg-bg pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]" @submit.prevent="submit">
     <HealthNotice />
+    <button
+      v-if="chat.turns.length"
+      type="button"
+      class="text-muted hover:text-accent mb-1 block min-h-8 text-sm underline-offset-4 hover:underline"
+      :class="{ invisible: chat.isStreaming }"
+      @click="chat.clear"
+    >
+      Verlauf löschen
+    </button>
     <div class="field squared">
       <textarea
         ref="input"

@@ -72,17 +72,6 @@ onMounted(scrollToEnd)
         @select="pickedTurnId = turn.id"
         @retry="retry(turn.id)"
       />
-      <div v-if="chat.turns.length && !chat.isStreaming" class="with-margin pb-4">
-        <div>
-          <button
-            type="button"
-            class="text-muted hover:text-accent min-h-11 text-[0.95rem] underline underline-offset-4"
-            @click="chat.clear"
-          >
-            Verlauf löschen
-          </button>
-        </div>
-      </div>
     </div>
     <div class="with-margin sticky bottom-0 lg:pointer-events-none">
       <ChatComposer class="lg:pointer-events-auto" @ask="ask" />
