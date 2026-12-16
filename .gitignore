@@ -1,0 +1,73 @@
+# --- Lernunterlagen (urheberrechtlich geschützt, niemals committen) ---
+data/
+*.pdf
+*.docx
+*.doc
+*.pptx
+*.odt
+
+# --- Zugangsdaten und lokale Konfiguration ---
+.env
+.env.*
+!.env.example
+
+# --- Generierte Daten: OCR, Chunks, Embeddings, Hash-Index ---
+storage/
+cache/
+.cache/
+ocr/
+ocr_output/
+chunks/
+embeddings/
+index_state.json
+*.jsonl
+*.npy
+*.npz
+*.pkl
+*.parquet
+*.sqlite
+*.sqlite3
+*.db
+
+# --- Qdrant ---
+qdrant_data/
+qdrant_storage/
+qdrant_snapshots/
+*.snapshot
+
+# --- Eval: echte Fragen und Ergebnisse bleiben lokal ---
+eval.yaml
+eval_results/
+
+# --- Später: Fine-Tuning ---
+finetune_data/
+models/
+*.gguf
+*.safetensors
+
+# --- Screenshots können Inhalte der Unterlagen zeigen ---
+screenshots/
+
+# --- Python ---
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+
+# --- Editor / Betriebssystem ---
+.idea/
+.vscode/
+.claude/
+.DS_Store
+Thumbs.db
+*.log
