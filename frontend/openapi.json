@@ -792,7 +792,8 @@
           },
           "seen": {
             "items": {
-              "type": "string"
+              "type": "string",
+              "maxLength": 64
             },
             "type": "array",
             "maxItems": 500,
@@ -842,7 +843,8 @@
           "part": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 20
               },
               {
                 "type": "null"

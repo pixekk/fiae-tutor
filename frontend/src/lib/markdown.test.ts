@@ -14,12 +14,12 @@ describe('renderMarkdown', () => {
 
   it('gibt HTML, Bilder und Skript-Links nicht aktiv aus', () => {
     const html = renderMarkdown(
-      '<img src=x onerror=alert(1)> ![x](https://example.com/x.png) [y](javascript:alert(1))',
+      '<img src=x onerror=alert(1)> ![x](https://example.com/x.png) [y](javascript:alert(1)) [z](https://example.com) <https://example.com>\n\n[r]\n\n[r]: https://example.com',
     )
     const container = document.createElement('div')
     container.innerHTML = html
     expect(container.querySelector('img')).toBeNull()
-    expect(container.querySelector('a[href^="javascript"]')).toBeNull()
+    expect(container.querySelector('a')).toBeNull()
   })
 
   it('beendet einen Codeblock auch mit Quelle direkt hinter dem Ende', () => {

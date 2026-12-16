@@ -51,6 +51,8 @@ class FakeOllama:
     def __init__(self):
         self.reply = "Erfundene Antwort [1]."
         self.stats = {"eval_count": 380, "eval_duration": 9_000_000_000, "prompt_eval_count": 3100}
+        self.intent = "fachfrage"
+        self.intent_calls: list[dict] = []
         self.embedded: list[str] = []
         self.chats: list[dict] = []
 
@@ -60,8 +62,13 @@ class FakeOllama:
             self.embedded += body["input"]
             return httpx.Response(200, json={"embeddings": [self.vector(text) for text in body["input"]]})
         if request.url.path == "/api/chat":
-            self.chats.append(body)
-            events = [{"message": {"content": character}} for character in self.reply]
+            reply = self.reply
+            if "intent" in body.get("format", {}).get("properties", {}):
+                self.intent_calls.append(body)
+                reply = json.dumps({"intent": self.intent})
+            else:
+                self.chats.append(body)
+            events = [{"message": {"content": character}} for character in reply]
             events.append({"message": {"content": ""}, "done": True} | self.stats)
             return httpx.Response(200, text="\n".join(json.dumps(event) for event in events))
         return httpx.Response(200, json={"models": [{"name": "gemma4:12b"}, {"name": "bge-m3:latest"}]})

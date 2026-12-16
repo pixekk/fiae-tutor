@@ -8,6 +8,7 @@ from difflib import SequenceMatcher
 from .chunking import join_chunks
 from .config import Settings
 from .errors import TutorError
+from .guard import guard_stream
 from .models import Chunk, Filters
 from .ollama import Ollama
 from .prompts import grade_messages
@@ -73,7 +74,7 @@ class Quiz:
 
     def grade(self, task: QuizTask, answer: str) -> Iterator[str]:
         solution = join_chunks(task.solution) if task.solution else None
-        return self.ollama.stream(grade_messages(task.text, answer, solution))
+        return guard_stream(self.ollama.stream(grade_messages(task.text, answer, solution)))
 
     def section_of(self, chunk: Chunk) -> list[Chunk]:
         """Holt die vollständige Aufgabe, auch wenn sie auf mehrere Chunks verteilt ist."""

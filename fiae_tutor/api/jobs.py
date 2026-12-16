@@ -5,7 +5,7 @@ import threading
 from datetime import UTC, datetime
 
 from ..app import Tutor
-from ..errors import TutorError
+from ..errors import TutorError, describe_safely
 from ..ingest import ingest
 from .schemas import IngestRun
 
@@ -37,8 +37,8 @@ class IngestJob:
             run.failed = report.failed
         except TutorError as error:
             run.error = error.message
-        except Exception:
-            logger.exception("Ingest abgebrochen")
+        except Exception as error:  # noqa: BLE001
+            logger.error("Ingest abgebrochen: %s", describe_safely(error))
             run.error = "Unerwarteter Fehler. Details stehen im Log des Backends."
         run.finished_at = datetime.now(UTC)
         run.running = False

@@ -48,7 +48,7 @@ async function showCitation(event: MouseEvent): Promise<void> {
       <!-- eslint-disable-next-line vue/no-v-html -->
       <div v-if="turn.answer" class="prose" @click="showCitation" v-html="html"></div>
       <div class="text-muted mt-3 flex flex-wrap items-center gap-x-4 text-xs tabular-nums">
-        <p v-if="turn.stats">{{ formatStats(turn.stats) }}</p>
+        <p v-if="turn.stats" class="sm:hidden">{{ formatStats(turn.stats) }}</p>
         <button
           v-if="turn.sources.length"
           type="button"

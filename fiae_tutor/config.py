@@ -11,6 +11,16 @@ Beruf = Literal["fiae", "fisi", "fitse", "ik", "sk"]
 BERUFE: tuple[str, ...] = get_args(Beruf)
 
 
+ABOUT_TEXT = """Ich bin ein Lerntool für Auszubildende in den Fachinformatiker-Berufen. Ich beantworte Fragen \
+auf Basis alter IHK-Prüfungen und Unterrichtsmaterialien und nenne dazu die Quellen.
+
+- **Fragen:** Stell eine Fachfrage und öffne die Quellen, um nachzulesen.
+- **Lernmodus:** Zieh eine Aufgabe zu einem Thema, beantworte sie und lass dich bewerten.
+- **Filter:** Grenze die Suche nach Beruf, Prüfungsteil oder Jahr ein.
+
+Ich antworte nur aus den Unterlagen und kann mich irren. Prüfe Wichtiges in den Quellen nach."""
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
@@ -37,6 +47,9 @@ class Settings(BaseSettings):
     min_score: float = 0.3
 
     ocr_language: str = "deu"
+
+    # Antwort auf Fragen wie "Was kannst du?"
+    about_text: str = ABOUT_TEXT
 
     admin_email: str = ""
     rate_limit_per_minute: int = Field(10, ge=1)

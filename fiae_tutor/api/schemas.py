@@ -21,7 +21,7 @@ class ApiError(ApiModel):
 
 
 class SearchFilters(ApiModel):
-    part: str | None = None
+    part: str | None = Field(default=None, max_length=20)
     year: int | None = None
     beruf: Beruf | None = None
 
@@ -42,7 +42,7 @@ class ChatRequest(ApiModel):
 
 class QuizRequest(ApiModel):
     topic: str = Field(min_length=1, max_length=300)
-    seen: list[str] = Field(default=[], max_length=500)
+    seen: list[Annotated[str, Field(max_length=64)]] = Field(default=[], max_length=500)
     filters: SearchFilters = SearchFilters()
 
 

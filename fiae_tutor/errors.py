@@ -1,3 +1,11 @@
+import traceback
+
+
+def describe_safely(error: Exception) -> str:
+    """Fehlerart und Codestellen fürs Log, ohne Meldungstext. Der kann Fragen oder Dokumentinhalte enthalten."""
+    return f"{type(error).__name__}\n{''.join(traceback.format_tb(error.__traceback__))}"
+
+
 class TutorError(Exception):
     """Erwartbarer Fehler mit verständlicher Meldung für CLI und Web-UI.
 

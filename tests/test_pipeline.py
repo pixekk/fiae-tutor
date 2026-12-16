@@ -235,7 +235,7 @@ def test_unrelated_question_never_reaches_the_model(tutor, material, fake_ollama
     run_ingest(tutor)
     fake_ollama.chats.clear()
     answer = tutor.rag.ask("Kuchenrezept Schokolade")
-    assert "".join(answer.tokens) == NO_ANSWER
+    assert "".join(answer.tokens) == f"{NO_ANSWER} Formuliere die Frage konkreter."
     assert answer.sources == []
     assert fake_ollama.chats == []
 

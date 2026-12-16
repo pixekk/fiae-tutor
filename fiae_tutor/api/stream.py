@@ -5,7 +5,7 @@ from collections.abc import Iterator
 
 from fastapi.responses import StreamingResponse
 
-from ..errors import TutorError
+from ..errors import TutorError, describe_safely
 from .schemas import DoneEvent, ErrorEvent, SolutionEvent, SourcesEvent, StreamEvent, TokenEvent
 
 logger = logging.getLogger(__name__)
@@ -34,8 +34,8 @@ def encode(events: Iterator[Event]) -> Iterator[str]:
             yield to_sse(event)
     except TutorError as error:
         yield to_sse(ErrorEvent(code=error.code, message=error.message))
-    except Exception:
-        logger.exception("Antwort abgebrochen")
+    except Exception as error:  # noqa: BLE001
+        logger.error("Antwort abgebrochen: %s", describe_safely(error))
         yield to_sse(ErrorEvent(code="error", message="Unerwarteter Fehler. Bitte versuche es noch einmal."))
 
 

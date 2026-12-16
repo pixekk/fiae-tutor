@@ -36,7 +36,8 @@ const markdown = new MarkdownIt({
     hljs.getLanguage(language) ? hljs.highlight(code, { language }).value : '',
 })
 
-markdown.disable('image')
+// Adressen aus Dokumenten oder vom Modell könnten Daten nach außen tragen. Es gibt deshalb keine Bilder und Links.
+markdown.disable(['image', 'link', 'autolink', 'reference'])
 
 markdown.inline.ruler.before('link', 'citation', (state, silent) => {
   const match = /^\[(\d{1,2})\]/.exec(state.src.slice(state.pos))

@@ -36,6 +36,7 @@ flowchart LR
 | `fiae_tutor/topics.py` | Themen-Tags pro Aufgabe vergeben |
 | `fiae_tutor/store.py`, `bm25.py`, `retrieval.py` | Vektorsuche, Stichwortsuche, Fusion, Reranking |
 | `fiae_tutor/prompts.py`, `rag.py` | Prompts und Antwort mit Quellen |
+| `fiae_tutor/intent.py`, `guard.py` | Eingaben einordnen, Antworten filtern |
 | `fiae_tutor/quiz.py` | Lernmodus |
 | `fiae_tutor/evaluation.py` | Trefferquote messen |
 | `fiae_tutor/api/` | REST-API, Anmeldung, Rate-Limit |
@@ -149,11 +150,28 @@ sie nach.
 
 ### 6. Antwort
 
+Vor der Suche wird die Eingabe eingeordnet. Auf Begrüßungen, Fragen zum Tool selbst und Fragen nach internen Daten
+kommt ein fester Text (`fiae_tutor/intent.py`, die Beschreibung des Tools steht in `ABOUT_TEXT`). Eindeutige Fälle
+erkennen Listen, den Rest ein kurzer LLM-Aufruf. Nur Fachfragen gehen in die Suche.
+
 Die besten Chunks landen nummeriert im Prompt. Das Modell soll jede Aussage belegen und sagen, wenn die
 Antwort fehlt. Ist schon der beste Treffer zu unähnlich (`MIN_SCORE`), wird es gar nicht erst gefragt. Bei
 Folgefragen formuliert das Modell die Frage zuerst so um, dass sie ohne den Verlauf verständlich ist.
 
 Eine Garantie ist das nicht. Sprachmodelle machen Fehler, deshalb sind die Quellen anklickbar.
+
+### Schutz vor Prompt Injection
+
+Ein Dokument kann Text enthalten, der wie eine Anweisung an das Modell aussieht. Dagegen wirken mehrere Schichten:
+
+- Dokumente und Eingaben stehen im Prompt in eigenen Tags wie `<quellen>`. Tags im Material werden vorher entfernt.
+- Der Prompt enthält keine Adressen, Zugangsdaten oder Nutzer. Das Modell hat keine Werkzeuge.
+- `fiae_tutor/guard.py` entfernt externe Links und Bilder aus der Antwort und bricht ab, wenn das Modell seine
+  Vorgaben wörtlich ausgibt. Das Frontend stellt Links und Bilder zusätzlich gar nicht dar.
+- Das Log enthält weder Fragen noch Dokumenttexte.
+
+Sicher erkennen lässt sich Prompt Injection nicht, ein Modell kann Regeln trotzdem übergehen. Nach einem Wechsel des
+Modells deshalb die Tests gegen das echte Ollama laufen lassen: `FIAE_LIVE_TESTS=1 uv run pytest -k live`.
 
 ## Stellschrauben
 
@@ -170,6 +188,7 @@ Alle Werte stehen in der `.env`, nach einer Änderung `docker compose up -d` aus
 | `CANDIDATES` | `24` | Kandidaten je Suche vor Fusion und Reranking |
 | `RETRIEVAL_MODE` | `hybrid` | `dense`, `bm25` oder `hybrid` |
 | `RERANK` | `false` | Reranking durch das Sprachmodell |
+| `ABOUT_TEXT` | eingebaut | Antwort auf Fragen wie „Was kannst du?“ |
 | `MIN_SCORE` | `0.3` | Mindestähnlichkeit, darunter heißt es „steht nicht in den Unterlagen“ |
 
 Nach einer Änderung an Chunk-Größe, Überlappung oder Embedding-Modell baut der nächste `fiae ingest` den Index
