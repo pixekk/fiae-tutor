@@ -13,6 +13,8 @@ from .auth import User
 from .schemas import (
     ApiError,
     ChatRequest,
+    ChatStats,
+    DoneEvent,
     GradeRequest,
     Health,
     IndexedFile,
@@ -103,6 +105,7 @@ def chat(body: ChatRequest, tutor: CurrentTutor) -> EventStream:
         yield SourcesEvent(sources=[Source.from_chunk(chunk) for chunk in answer.sources])
         for token in answer.tokens:
             yield TokenEvent(text=token)
+        yield DoneEvent(stats=ChatStats.from_stats(answer.stats))
 
     return stream_events(events())
 
@@ -139,6 +142,7 @@ def grade(task_id: str, body: GradeRequest, tutor: CurrentTutor) -> EventStream:
             yield SolutionEvent(text=join_chunks(task.solution), source=Source.from_chunk(task.solution[0]))
         for token in tutor.quiz.grade(task, body.answer):
             yield TokenEvent(text=token)
+        yield DoneEvent()
 
     return stream_events(events())
 

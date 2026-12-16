@@ -3,6 +3,7 @@
 import json
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass
 
 import httpx
 
@@ -11,6 +12,24 @@ from .errors import TutorError
 
 Message = dict[str, str]
 EMBED_BATCH = 16
+
+
+@dataclass
+class TokenStats:
+    """Zahlen aus dem letzten Chunk einer Ollama-Antwort. None, solange sie nicht vorliegen."""
+
+    eval_count: int | None = None
+    eval_duration: int | None = None
+    prompt_eval_count: int | None = None
+
+    def read(self, event: dict) -> None:
+        self.eval_count = event.get("eval_count")
+        self.eval_duration = event.get("eval_duration")
+        self.prompt_eval_count = event.get("prompt_eval_count")
+
+    @property
+    def is_complete(self) -> bool:
+        return bool(self.eval_count and self.eval_duration and self.prompt_eval_count)
 
 
 class Ollama:
@@ -31,8 +50,13 @@ class Ollama:
             vectors += response.json()["embeddings"]
         return vectors
 
-    def stream(self, messages: list[Message], schema: dict | None = None) -> Iterator[str]:
-        """Liefert die Antwort Stück für Stück. Mit schema erzwingt Ollama gültiges JSON."""
+    def stream(
+        self, messages: list[Message], schema: dict | None = None, stats: TokenStats | None = None
+    ) -> Iterator[str]:
+        """Liefert die Antwort Stück für Stück. Mit schema erzwingt Ollama gültiges JSON.
+
+        stats wird gefüllt, sobald der letzte Chunk da ist.
+        """
         body = {
             "model": self.settings.llm_model,
             "messages": messages,
@@ -62,6 +86,8 @@ class Ollama:
                     )
                 if content := event["message"]["content"]:
                     yield content
+                if stats and event.get("done"):
+                    stats.read(event)
 
     def complete(self, messages: list[Message], schema: dict | None = None) -> str:
         return "".join(self.stream(messages, schema))

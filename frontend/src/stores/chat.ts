@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { api, toApiError } from '@/api/client'
-import type { ChatRequest, SearchFilters, Source } from '@/api/types'
+import type { ChatRequest, ChatStats, SearchFilters, Source } from '@/api/types'
 import { readStored, writeStored } from '@/lib/storage'
 import { useHealthStore } from './health'
 
@@ -15,6 +15,7 @@ export interface Turn {
   answer: string
   sources: Source[]
   error: string | null
+  stats?: ChatStats | null
 }
 
 export const useChatStore = defineStore('chat', () => {
@@ -51,6 +52,7 @@ export const useChatStore = defineStore('chat', () => {
       for await (const event of api.chat(body, signal)) {
         if (event.type === 'sources') turn.sources = event.sources
         if (event.type === 'token') turn.answer += event.text
+        if (event.type === 'done') turn.stats = event.stats
       }
     } catch (error) {
       if (!signal.aborted) {

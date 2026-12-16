@@ -6,6 +6,7 @@ import { useChatStore } from './chat'
 
 const filters = { part: null, year: null, beruf: null }
 const source = { id: 'a', file: 'heft.pdf', page: 2, beruf: null, label: 'heft.pdf, S. 2' }
+const stats = { eval_count: 380, eval_duration: 9_000_000_000, prompt_eval_count: 3100 }
 
 function reply(...events: StreamEvent[]) {
   return vi.spyOn(api, 'chat').mockImplementation(async function* () {
@@ -26,6 +27,7 @@ describe('chat', () => {
       { type: 'sources', sources: [source] },
       { type: 'token', text: 'Ein ' },
       { type: 'token', text: 'Switch [1]' },
+      { type: 'done', stats },
     )
     const chat = useChatStore()
     await chat.ask('Was ist ein Switch?', filters)
@@ -33,6 +35,7 @@ describe('chat', () => {
       answer: 'Ein Switch [1]',
       sources: [source],
       error: null,
+      stats,
     })
     expect(chat.isStreaming).toBe(false)
 

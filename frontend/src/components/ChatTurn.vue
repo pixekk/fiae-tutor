@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { renderMarkdown } from '@/lib/markdown'
+import { formatStats } from '@/lib/stats'
 import type { Turn } from '@/stores/chat'
 import SourceChip from './SourceChip.vue'
 
@@ -37,6 +38,9 @@ async function showCitation(event: MouseEvent): Promise<void> {
       </p>
       <!-- eslint-disable-next-line vue/no-v-html -->
       <div v-if="turn.answer" class="prose" @click="showCitation" v-html="html"></div>
+      <p v-if="turn.stats" class="text-muted mt-3 text-xs tabular-nums">
+        {{ formatStats(turn.stats) }}
+      </p>
       <div v-if="turn.error" class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2" role="alert">
         <p class="text-red font-semibold">{{ turn.error }}</p>
         <button type="button" class="btn btn-plain" @click="$emit('retry')">

@@ -160,6 +160,18 @@ export interface components {
             /** @default {} */
             filters: components["schemas"]["SearchFilters"];
         };
+        /** ChatStats */
+        ChatStats: {
+            /** Eval Count */
+            eval_count: number;
+            /**
+             * Eval Duration
+             * @description Nanosekunden
+             */
+            eval_duration: number;
+            /** Prompt Eval Count */
+            prompt_eval_count: number;
+        };
         /** DoneEvent */
         DoneEvent: {
             /**
@@ -167,6 +179,7 @@ export interface components {
              * @enum {string}
              */
             type: "done";
+            stats: components["schemas"]["ChatStats"] | null;
         };
         /** ErrorEvent */
         ErrorEvent: {

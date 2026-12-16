@@ -48,6 +48,14 @@ describe('api', () => {
     await expect(chat()).rejects.toMatchObject({ code: 'model_offline', message: 'Offline' })
   })
 
+  it('reicht die Statistik im letzten Ereignis durch', async () => {
+    const stats = { eval_count: 2, eval_duration: 1, prompt_eval_count: 3 }
+    const done = { type: 'done', stats }
+    const body = streamOf(`data: ${JSON.stringify({ event: done })}\n\n`)
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(body)))
+    expect(await chat()).toEqual([done])
+  })
+
   it('erkennt eine abgerissene Antwort', async () => {
     const body = streamOf('data: {"event":{"type":"token","text":"Hal"}}\n\n')
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(body)))

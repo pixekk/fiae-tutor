@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ..config import Beruf
 from ..models import Chunk, Filters
+from ..ollama import TokenStats
 
 
 class ApiModel(BaseModel):
@@ -125,8 +126,19 @@ class ErrorEvent(ApiModel):
     message: str
 
 
+class ChatStats(ApiModel):
+    eval_count: int
+    eval_duration: int = Field(description="Nanosekunden")
+    prompt_eval_count: int
+
+    @classmethod
+    def from_stats(cls, stats: TokenStats) -> "ChatStats | None":
+        return cls(**vars(stats)) if stats.is_complete else None
+
+
 class DoneEvent(ApiModel):
     type: Literal["done"] = "done"
+    stats: ChatStats | None = None
 
 
 class StreamEvent(ApiModel):

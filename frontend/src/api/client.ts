@@ -84,8 +84,8 @@ async function* streamPost(
   const response = await post(path, body, signal)
   for await (const event of parseEvents(response.body!)) {
     if (event.type === 'error') throw new ApiError(event.code, event.message)
-    if (event.type === 'done') return
     yield event
+    if (event.type === 'done') return
   }
   throw new ApiError('interrupted', 'Die Antwort wurde unterbrochen. Versuche es noch einmal.')
 }

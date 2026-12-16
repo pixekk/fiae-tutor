@@ -444,6 +444,30 @@
         ],
         "title": "ChatRequest"
       },
+      "ChatStats": {
+        "properties": {
+          "eval_count": {
+            "type": "integer",
+            "title": "Eval Count"
+          },
+          "eval_duration": {
+            "type": "integer",
+            "title": "Eval Duration",
+            "description": "Nanosekunden"
+          },
+          "prompt_eval_count": {
+            "type": "integer",
+            "title": "Prompt Eval Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "eval_count",
+          "eval_duration",
+          "prompt_eval_count"
+        ],
+        "title": "ChatStats"
+      },
       "DoneEvent": {
         "properties": {
           "type": {
@@ -451,11 +475,22 @@
             "const": "done",
             "title": "Type",
             "default": "done"
+          },
+          "stats": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatStats"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
         "required": [
-          "type"
+          "type",
+          "stats"
         ],
         "title": "DoneEvent"
       },

@@ -48,10 +48,18 @@ def test_chat_streams_sources_then_tokens(client, fake_ollama):
     events = read_events(response)
     assert events[0]["type"] == "sources"
     assert text_of(events) == fake_ollama.reply
-    assert events[-1] == {"type": "done"}
+    assert events[-1] == {"type": "done", "stats": fake_ollama.stats}
 
     detail = client.get(f"/api/sources/{events[0]['sources'][0]['id']}").json()
     assert "Router" in detail["text"]
+
+
+def test_chat_without_numbers_sends_no_stats(client, fake_ollama):
+    body = {"question": "Was macht ein Router im Netzwerk?"}
+    fake_ollama.stats = {"eval_count": 380, "eval_duration": 0, "prompt_eval_count": 3100}
+    assert read_events(client.post("/api/chat", json=body))[-1] == {"type": "done", "stats": None}
+    fake_ollama.stats = {}
+    assert read_events(client.post("/api/chat", json=body))[-1] == {"type": "done", "stats": None}
 
 
 def test_unknown_source(client):

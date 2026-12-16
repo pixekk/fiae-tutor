@@ -22,7 +22,7 @@ def stream_events(events: Iterator[Event]) -> EventStream:
 
 
 def encode(events: Iterator[Event]) -> Iterator[str]:
-    """Wandelt Ereignisse in SSE um.
+    """Wandelt Ereignisse in SSE um. Das letzte Ereignis ist immer DoneEvent oder ErrorEvent.
 
     Der Kommentar am Anfang geht sofort raus. Lädt Ollama erst das Modell, würde Cloudflare die
     Verbindung sonst nach 100 Sekunden ohne Antwort kappen. Der Statuscode ist dann schon gesendet,
@@ -32,7 +32,6 @@ def encode(events: Iterator[Event]) -> Iterator[str]:
     try:
         for event in events:
             yield to_sse(event)
-        yield to_sse(DoneEvent())
     except TutorError as error:
         yield to_sse(ErrorEvent(code=error.code, message=error.message))
     except Exception:

@@ -1,11 +1,11 @@
 """Schritt 5 der Pipeline: Retrieval und Sprachmodell zu einer belegten Antwort verbinden."""
 
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from .config import Settings
 from .models import Chunk, Filters
-from .ollama import Message, Ollama
+from .ollama import Message, Ollama, TokenStats
 from .prompts import NO_ANSWER, answer_messages, rewrite_messages
 from .retrieval import Retriever
 
@@ -19,6 +19,8 @@ class Answer:
     query: str
     sources: list[Chunk]
     tokens: Iterator[str]
+    # Erst vollständig, wenn tokens komplett gelesen ist.
+    stats: TokenStats = field(default_factory=TokenStats)
 
 
 class RagPipeline:
@@ -48,4 +50,6 @@ class RagPipeline:
             return Answer(query, [], iter([NO_ANSWER]))
 
         sources = [hit.chunk for hit in result.hits]
-        return Answer(query, sources, self.ollama.stream(answer_messages(question, sources, history)))
+        stats = TokenStats()
+        tokens = self.ollama.stream(answer_messages(question, sources, history), stats=stats)
+        return Answer(query, sources, tokens, stats)
