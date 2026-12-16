@@ -30,7 +30,7 @@ flowchart LR
 | Pfad | Aufgabe |
 |---|---|
 | `fiae_tutor/loaders.py` | Dateien lesen, OCR, Kopf- und Fußzeilen entfernen |
-| `fiae_tutor/metadata.py` | Prüfungsteil, Jahr und Art erkennen |
+| `fiae_tutor/metadata.py` | Beruf, Prüfungsteil, Jahr und Art erkennen |
 | `fiae_tutor/structure.py`, `chunking.py` | Aufgaben und Überschriften erkennen, Text zerlegen |
 | `fiae_tutor/ingest.py`, `state.py` | inkrementelles Einlesen über Datei-Hashes |
 | `fiae_tutor/store.py`, `bm25.py`, `retrieval.py` | Vektorsuche, Stichwortsuche, Fusion, Reranking |
@@ -73,14 +73,20 @@ data/
 ├── ap2/2024-herbst/aufgaben.pdf
 ├── ap2/2024-herbst/loesungen.pdf
 ├── zwischenpruefung/2023-herbst/aufgaben.pdf
+├── fisi/ap2/2024-herbst/aufgaben.pdf
 └── sql-uebung-grundlagen.pdf
 ```
 
 Die Prüfungsteile heißen in Filtern `AP1`, `AP2` und `ZP` (Zwischenprüfung). Ältere Namen wie
 `AP1/2023 Herbst/Lösungen.pdf` werden weiterhin erkannt.
 
+Der Beruf kommt aus dem Pfad: `fiae`, `fisi`, `fitse`, `ik` oder `sk` als eigener Ordner oder Namensteil. Er
+steht in der Kopfzeile der Chunks und in den Quellenangaben. Gesucht wird immer in allen Berufen, Dateien ohne
+Beruf zählen normal mit. Einschränken lässt sich die Suche mit `--beruf` oder im Auswahlfeld der Oberfläche,
+Dateien ohne Beruf bleiben dann außen vor.
+
 Damit der Lernmodus eine Lösung findet, muss „loesung“ im Dateinamen stehen oder der Ordner `loesung` oder
-`loesungen` heißen, und Teil, Jahr und Termin müssen zur Aufgabe passen. Lösungen in derselben Datei
+`loesungen` heißen, und Beruf, Teil, Jahr und Termin müssen zur Aufgabe passen. Lösungen in derselben Datei
 funktionieren auch.
 
 ### Kommandozeile
@@ -90,7 +96,7 @@ Im Container jeweils mit `docker compose exec backend` davor.
 | Befehl | Wirkung |
 |---|---|
 | `fiae ingest` | neue und geänderte Dateien einlesen, gelöschte entfernen (`--force`: alles neu) |
-| `fiae ask "Frage"` | Frage stellen, ohne Frage startet ein Dialog (`--teil AP1 --jahr 2023 --context`) |
+| `fiae ask "Frage"` | Frage stellen, ohne Frage startet ein Dialog (`--teil AP1 --jahr 2023 --beruf fisi --context`) |
 | `fiae quiz "Thema"` | Aufgabe üben |
 | `fiae chunks data/datei.pdf` | zeigen, wie eine Datei zerlegt wird, braucht weder Ollama noch Qdrant |
 | `fiae eval` | Trefferquote messen |
@@ -117,7 +123,7 @@ alle Themen, bei einzelnen Sätzen fehlt der Zusammenhang. Deshalb:
 3. Zu lange Abschnitte werden geteilt, bevorzugt vor einer Teilaufgabe, dann am Absatz, dann am Satzende.
 4. Aufeinanderfolgende Chunks überlappen sich, damit an der Schnittkante nichts verloren geht.
 
-Vor dem Einbetten bekommt jeder Chunk eine Kopfzeile wie `AP2 | Sommer 2023 | 2. Aufgabe`.
+Vor dem Einbetten bekommt jeder Chunk eine Kopfzeile wie `FISI | AP1 | Herbst 2023 | 2. Aufgabe`.
 
 ### 3. Embedding
 

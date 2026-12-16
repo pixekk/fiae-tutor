@@ -12,6 +12,7 @@ from fiae_tutor.ingest import ingest
 from fiae_tutor.models import Filters, Page
 from fiae_tutor.ollama import Ollama
 from fiae_tutor.prompts import NO_ANSWER
+from fiae_tutor.state import IndexState
 
 
 def run_ingest(tutor, **options):
@@ -106,6 +107,42 @@ def test_filters_apply_to_both_searches(tutor, material):
     hits = tutor.retriever.search("Vollsicherung Router", Filters(part="AP2", year=2021)).hits
     assert hits
     assert {hit.chunk.meta.part for hit in hits} == {"AP2"}
+
+
+def add_fisi_exam(settings):
+    folder = settings.data_dir / "fisi" / "ap2" / "2021-sommer"
+    folder.mkdir(parents=True)
+    write_pdf(folder / "aufgaben.pdf", *EXAM_PAGES)
+
+
+@pytest.mark.parametrize("mode", ["dense", "bm25", "hybrid"])
+def test_all_berufe_are_searched_unless_filtered(tutor, material, settings, mode):
+    add_fisi_exam(settings)
+    run_ingest(tutor)
+
+    def found(filters=None):
+        hits = tutor.retriever.search("Router Switch Netzwerk", filters, mode=mode).hits
+        return {hit.chunk.meta.beruf for hit in hits}
+
+    assert found() == {None, "fisi"}
+    assert found(Filters(beruf="fisi")) == {"fisi"}
+    assert found(Filters(beruf="ik")) == set()
+
+
+def test_quiz_never_uses_the_solution_of_another_beruf(tutor, material, settings):
+    add_fisi_exam(settings)
+    run_ingest(tutor)
+    assert tutor.quiz.draw("Router Switch Netzwerk", Filters(beruf="fisi")).solution == []
+
+
+def test_index_of_an_older_version_must_be_rebuilt(tutor, material, settings):
+    run_ingest(tutor)
+    state = IndexState.load(settings.state_file)
+    state.config["pipeline"] = 1
+    state.save(settings.state_file)
+    with pytest.raises(TutorError, match="neu einlesen"):
+        tutor.rag.ask("Frage")
+    assert len(run_ingest(tutor).processed) == 3
 
 
 def test_rerank_uses_model_order_and_ignores_invalid_numbers(tutor, material, fake_ollama):

@@ -1,9 +1,10 @@
-"""Erkennt Prüfungsteil, Jahr und Art einer Unterlage aus Dateipfad und erster Seite."""
+"""Erkennt Beruf, Prüfungsteil, Jahr und Art einer Unterlage aus Dateipfad und erster Seite."""
 
 import re
 import unicodedata
 from pathlib import PurePosixPath
 
+from .config import BERUFE
 from .models import Document, DocumentMeta
 
 PARTS = [
@@ -42,6 +43,11 @@ def find_year(text: str) -> int | None:
     return int(match[1]) if match else None
 
 
+def find_beruf(text: str) -> str | None:
+    match = re.search(rf"\b({'|'.join(BERUFE)})\b", text, re.IGNORECASE)
+    return match[1].lower() if match else None
+
+
 def detect_metadata(document: Document) -> DocumentMeta:
     """Der Dateipfad hat Vorrang, die erste Seite füllt nur Lücken.
 
@@ -75,4 +81,4 @@ def detect_metadata(document: Document) -> DocumentMeta:
         kind = "pruefung"
     else:
         kind = "unterricht"
-    return DocumentMeta(kind, part, year, season, paper)
+    return DocumentMeta(kind, part, year, season, paper, find_beruf(path_text))

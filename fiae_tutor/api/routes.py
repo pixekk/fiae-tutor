@@ -82,13 +82,14 @@ def session(user: CurrentUser, tutor: CurrentTutor) -> Session:
     try:
         tutor.retriever.refresh()
     except TutorError:
-        return Session(email=user.email, is_admin=user.is_admin, parts=[], years=[])
+        return Session(email=user.email, is_admin=user.is_admin, parts=[], years=[], berufe=[])
     metas = [chunk.meta for chunk in tutor.retriever.chunks]
     return Session(
         email=user.email,
         is_admin=user.is_admin,
         parts=sorted({meta.part for meta in metas if meta.part}),
         years=sorted({meta.year for meta in metas if meta.year}, reverse=True),
+        berufe=sorted({meta.beruf for meta in metas if meta.beruf}),
     )
 
 

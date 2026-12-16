@@ -111,8 +111,8 @@ class Quiz:
 
 
 def is_same_exam(task: Chunk, solution: Chunk) -> bool:
-    """Teil und Jahr müssen bekannt und gleich sein. Lieber keine Lösung als die falsche."""
+    """Teil und Jahr müssen bekannt sein, alle Angaben samt Beruf gleich. Lieber keine Lösung als die falsche."""
     a, b = task.meta, solution.meta
     if a.part is None or a.year is None:
         return False
-    return (a.part, a.year, a.season, a.paper) == (b.part, b.year, b.season, b.paper)
+    return (a.beruf, a.part, a.year, a.season, a.paper) == (b.beruf, b.part, b.year, b.season, b.paper)

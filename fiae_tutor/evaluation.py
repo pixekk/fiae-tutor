@@ -7,7 +7,7 @@ from pathlib import Path
 import yaml
 from pydantic import BaseModel, Field, ValidationError
 
-from .config import RetrievalMode
+from .config import Beruf, RetrievalMode
 from .errors import TutorError
 from .models import Chunk, Filters
 from .retrieval import Retriever
@@ -28,6 +28,7 @@ class EvalQuestion(BaseModel):
     expected: list[ExpectedSource] = Field(min_length=1)
     part: str | None = None
     year: int | None = None
+    beruf: Beruf | None = None
 
 
 class EvalFile(BaseModel):
@@ -57,7 +58,7 @@ def evaluate(
 ) -> list[EvalResult]:
     results = []
     for question in questions:
-        filters = Filters(part=question.part, year=question.year)
+        filters = Filters(part=question.part, year=question.year, beruf=question.beruf)
         hits = retriever.search(question.question, filters, limit=limit, mode=mode, rerank=rerank).hits
         chunks = [hit.chunk for hit in hits]
         ranks = (

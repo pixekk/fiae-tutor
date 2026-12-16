@@ -13,7 +13,7 @@ Ein Chunk reicht nie über eine Aufgabengrenze hinaus.
 
 import re
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from .models import Chunk, Document, DocumentMeta
 from .structure import (
@@ -78,7 +78,7 @@ def chunk_document(document: Document, meta: DocumentMeta, chunk_size: int, over
                     page_end=section.pieces[end - 1].page,
                     title=section.title,
                     task=section.task,
-                    meta=DocumentMeta(kind, meta.part, meta.year, meta.season, meta.paper),
+                    meta=replace(meta, kind=kind),
                 )
             )
     return chunks

@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from ..config import Beruf
 from ..models import Chunk, Filters
 
 
@@ -21,9 +22,10 @@ class ApiError(ApiModel):
 class SearchFilters(ApiModel):
     part: str | None = None
     year: int | None = None
+    beruf: Beruf | None = None
 
     def to_filters(self) -> Filters:
-        return Filters(part=self.part, year=self.year)
+        return Filters(part=self.part, year=self.year, beruf=self.beruf)
 
 
 class ChatMessage(ApiModel):
@@ -55,11 +57,18 @@ class Source(ApiModel):
     id: str
     file: str
     page: int | None
+    beruf: Beruf | None
     label: str
 
     @classmethod
     def from_chunk(cls, chunk: Chunk) -> "Source":
-        return cls(id=chunk.id, file=chunk.file, page=chunk.page, label=chunk.source_label())
+        return cls(
+            id=chunk.id,
+            file=chunk.file,
+            page=chunk.page,
+            beruf=chunk.meta.beruf,
+            label=chunk.source_label(),
+        )
 
 
 class SourceDetail(Source):
@@ -76,6 +85,7 @@ class SourceDetail(Source):
             id=chunk.id,
             file=chunk.file,
             page=chunk.page,
+            beruf=chunk.meta.beruf,
             label=chunk.source_label(),
             title=chunk.title,
             text=chunk.text,
@@ -132,6 +142,7 @@ class Session(ApiModel):
     is_admin: bool
     parts: list[str]
     years: list[int]
+    berufe: list[Beruf]
 
 
 class ServiceHealth(ApiModel):

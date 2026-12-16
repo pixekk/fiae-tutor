@@ -122,6 +122,24 @@ def test_markdown_heading_path_and_code_comments():
             DocumentMeta("pruefung", "AP2", 2024, "Sommer", "wiso"),
         ),
         ("sql-uebung-grundlagen.pdf", DocumentMeta("unterricht")),
+        (
+            "fiae/ap1/2023-herbst/aufgaben.pdf",
+            DocumentMeta("pruefung", "AP1", 2023, "Herbst", beruf="fiae"),
+        ),
+        (
+            "fisi/ap2/2024-fruehjahr/loesungen.pdf",
+            DocumentMeta("loesung", "AP2", 2024, "Frühjahr", beruf="fisi"),
+        ),
+        (
+            "FITSE/zwischenpruefung/2023-herbst/aufgaben.pdf",
+            DocumentMeta("pruefung", "ZP", 2023, "Herbst", beruf="fitse"),
+        ),
+        (
+            "ik-ohne-fachqualifikation/ga1/2020-sommer/aufgaben.pdf",
+            DocumentMeta("pruefung", "GA1", 2020, "Sommer", beruf="ik"),
+        ),
+        ("sk/ga2/2020-winter/aufgaben.pdf", DocumentMeta("pruefung", "GA2", 2020, "Winter", beruf="sk")),
+        ("statistik/risk-analyse.pdf", DocumentMeta("unterricht")),
     ],
 )
 def test_metadata_from_path(file, expected):
@@ -138,6 +156,14 @@ def test_metadata_from_path(file, expected):
 )
 def test_metadata_from_first_page(text, expected):
     assert detect_metadata(Document("scan.pdf", [Page(1, text)])) == expected
+
+
+def test_beruf_is_shown_in_header_and_source():
+    text = "2. Aufgabe\nErklären Sie den Unterschied zwischen Router und Switch."
+    document = Document("fisi/ap1/2023-herbst/aufgaben.pdf", [Page(1, text)])
+    chunk = chunk_document(document, detect_metadata(document), 600, 100)[0]
+    assert chunk.embedding_text().startswith("FISI | AP1 | Herbst 2023 | 2. Aufgabe\n")
+    assert chunk.source_label() == "fisi/ap1/2023-herbst/aufgaben.pdf, S. 1 (FISI)"
 
 
 def test_path_wins_over_first_page():

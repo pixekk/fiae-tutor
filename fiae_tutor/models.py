@@ -24,11 +24,15 @@ class DocumentMeta:
     year: int | None = None
     season: str | None = None
     paper: str | None = None
+    beruf: str | None = None
 
     def label(self) -> str:
         season_year = " ".join(str(value) for value in (self.season, self.year) if value)
         kind = "Lösung" if self.kind == "loesung" else None
-        return " | ".join(value for value in (self.part, season_year, kind) if value)
+        return " | ".join(value for value in (self.beruf_label(), self.part, season_year, kind) if value)
+
+    def beruf_label(self) -> str | None:
+        return self.beruf.upper() if self.beruf else None
 
 
 @dataclass
@@ -55,11 +59,12 @@ class Chunk:
         return f"{header}\n{self.text}" if header else self.text
 
     def source_label(self) -> str:
+        beruf = f" ({self.meta.beruf_label()})" if self.meta.beruf else ""
         if self.page is None:
-            return self.file
+            return f"{self.file}{beruf}"
         if self.page_end != self.page:
-            return f"{self.file}, S. {self.page}–{self.page_end}"
-        return f"{self.file}, S. {self.page}"
+            return f"{self.file}, S. {self.page}–{self.page_end}{beruf}"
+        return f"{self.file}, S. {self.page}{beruf}"
 
     def to_payload(self) -> dict:
         payload = asdict(self)
@@ -77,6 +82,7 @@ class Filters:
     part: str | None = None
     year: int | None = None
     kind: str | None = None
+    beruf: str | None = None
 
     def active(self) -> dict:
         return {key: value for key, value in asdict(self).items() if value is not None}

@@ -4,8 +4,8 @@ import { api, ApiError } from '@/api/client'
 import type { StreamEvent } from '@/api/types'
 import { useChatStore } from './chat'
 
-const filters = { part: null, year: null }
-const source = { id: 'a', file: 'heft.pdf', page: 2, label: 'heft.pdf, S. 2' }
+const filters = { part: null, year: null, beruf: null }
+const source = { id: 'a', file: 'heft.pdf', page: 2, beruf: null, label: 'heft.pdf, S. 2' }
 
 function reply(...events: StreamEvent[]) {
   return vi.spyOn(api, 'chat').mockImplementation(async function* () {

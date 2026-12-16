@@ -1,12 +1,14 @@
 """Alle Stellschrauben an einer Stelle. Werte kommen aus Umgebungsvariablen oder der .env."""
 
 from pathlib import Path
-from typing import Literal
+from typing import Literal, get_args
 
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 RetrievalMode = Literal["dense", "bm25", "hybrid"]
+Beruf = Literal["fiae", "fisi", "fitse", "ik", "sk"]
+BERUFE: tuple[str, ...] = get_args(Beruf)
 
 
 class Settings(BaseSettings):

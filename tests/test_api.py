@@ -72,8 +72,18 @@ def test_session_shows_user_and_filters(client):
         "is_admin": True,
         "parts": ["AP2"],
         "years": [2021],
+        "berufe": [],
     }
     assert client.get("/api/session").json()["is_admin"] is False
+
+
+def test_chat_can_be_limited_to_one_beruf(client):
+    body = {"question": "Was macht ein Router im Netzwerk?"}
+    assert read_events(client.post("/api/chat", json=body))[0]["sources"]
+    body["filters"] = {"beruf": "fisi"}
+    assert read_events(client.post("/api/chat", json=body))[0]["sources"] == []
+    body["filters"] = {"beruf": "unbekannt"}
+    assert client.post("/api/chat", json=body).status_code == 422
 
 
 def test_nobody_is_admin_without_configuration(indexed):

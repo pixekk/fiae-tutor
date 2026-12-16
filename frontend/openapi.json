@@ -747,6 +747,24 @@
               }
             ],
             "title": "Year"
+          },
+          "beruf": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "fiae",
+                  "fisi",
+                  "fitse",
+                  "ik",
+                  "sk"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Beruf"
           }
         },
         "type": "object",
@@ -800,6 +818,20 @@
             },
             "type": "array",
             "title": "Years"
+          },
+          "berufe": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "fiae",
+                "fisi",
+                "fitse",
+                "ik",
+                "sk"
+              ]
+            },
+            "type": "array",
+            "title": "Berufe"
           }
         },
         "type": "object",
@@ -807,7 +839,8 @@
           "email",
           "is_admin",
           "parts",
-          "years"
+          "years",
+          "berufe"
         ],
         "title": "Session"
       },
@@ -856,6 +889,24 @@
             ],
             "title": "Page"
           },
+          "beruf": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "fiae",
+                  "fisi",
+                  "fitse",
+                  "ik",
+                  "sk"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Beruf"
+          },
           "label": {
             "type": "string",
             "title": "Label"
@@ -866,6 +917,7 @@
           "id",
           "file",
           "page",
+          "beruf",
           "label"
         ],
         "title": "Source"
@@ -890,6 +942,24 @@
               }
             ],
             "title": "Page"
+          },
+          "beruf": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "fiae",
+                  "fisi",
+                  "fitse",
+                  "ik",
+                  "sk"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Beruf"
           },
           "label": {
             "type": "string",
@@ -946,6 +1016,7 @@
           "id",
           "file",
           "page",
+          "beruf",
           "label",
           "title",
           "text",

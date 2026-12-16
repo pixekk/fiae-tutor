@@ -8,7 +8,7 @@
 # expected: Es genügt, wenn EINE der Quellen gefunden wird.
 #   file: Pfad relativ zu data/, * ist ein Platzhalter
 #   page: optional, nur bei PDFs sinnvoll
-# part und year: optional, schränken die Suche wie die Filter in der Oberfläche ein
+# part, year und beruf: optional, schränken die Suche wie die Filter in der Oberfläche ein
 
 questions:
   - question: Worin unterscheiden sich Router und Switch?

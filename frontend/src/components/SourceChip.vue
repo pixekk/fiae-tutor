@@ -47,7 +47,8 @@ watch(
       </span>
       <span class="min-w-0 flex-1 text-left">
         <span class="block font-semibold break-words">
-          {{ fileName }}<template v-if="source.page">, Seite {{ source.page }}</template>
+          {{ fileName }}<template v-if="source.page">, Seite {{ source.page }}</template
+          ><template v-if="source.beruf"> ({{ source.beruf.toUpperCase() }})</template>
         </span>
         <span v-if="folder" class="text-muted block">{{ folder }}</span>
       </span>

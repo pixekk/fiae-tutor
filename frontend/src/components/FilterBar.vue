@@ -1,11 +1,27 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useSessionStore } from '@/stores/session'
 
 const store = useSessionStore()
+const hasFilters = computed(() => {
+  const { berufe, parts, years } = store.session
+  return berufe.length + parts.length + years.length > 0
+})
 </script>
 
 <template>
-  <div v-if="store.session.parts.length || store.session.years.length" class="flex gap-2">
+  <div v-if="hasFilters" class="flex flex-wrap gap-2">
+    <select
+      v-if="store.session.berufe.length"
+      v-model="store.filters.beruf"
+      class="filter"
+      aria-label="Beruf"
+    >
+      <option :value="null">Alle Berufe</option>
+      <option v-for="beruf in store.session.berufe" :key="beruf" :value="beruf">
+        {{ beruf.toUpperCase() }}
+      </option>
+    </select>
     <select
       v-if="store.session.parts.length"
       v-model="store.filters.part"

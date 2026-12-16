@@ -6,7 +6,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from .app import Tutor, build_tutor
-from .config import Settings
+from .config import BERUFE, Settings
 from .errors import TutorError
 from .evaluation import evaluate, hit_rate, load_questions, mean_reciprocal_rank
 from .ingest import ingest, prepare_file
@@ -35,6 +35,7 @@ def build_parser() -> argparse.ArgumentParser:
     filters = argparse.ArgumentParser(add_help=False)
     filters.add_argument("--teil", help="nur dieser Prüfungsteil, z. B. AP1, AP2 oder ZP (Zwischenprüfung)")
     filters.add_argument("--jahr", type=int, help="nur dieses Jahr, z. B. 2023")
+    filters.add_argument("--beruf", choices=BERUFE, help="nur dieser Beruf (Standard: alle)")
 
     command = commands.add_parser("ingest", help="neue und geänderte Dateien aus data/ einlesen")
     command.add_argument("--force", action="store_true", help="alles neu einlesen")
@@ -88,9 +89,13 @@ def run_ingest(args: argparse.Namespace, settings: Settings) -> int:
     return 1 if report.failed else 0
 
 
+def filters_from(args: argparse.Namespace) -> Filters:
+    return Filters(part=args.teil, year=args.jahr, beruf=args.beruf)
+
+
 def run_ask(args: argparse.Namespace, settings: Settings) -> None:
     tutor = build_tutor(settings)
-    filters = Filters(part=args.teil, year=args.jahr)
+    filters = filters_from(args)
     if args.question:
         print_answer(tutor, args.question, [], filters, args.context)
         return
@@ -127,7 +132,7 @@ def print_stream(tokens: Iterator[str]) -> str:
 
 def run_quiz(args: argparse.Namespace, settings: Settings) -> None:
     tutor = build_tutor(settings)
-    task = tutor.quiz.draw(args.topic, Filters(part=args.teil, year=args.jahr))
+    task = tutor.quiz.draw(args.topic, filters_from(args))
     print(f"{task.chunks[0].source_label()}\n\n{task.text}\n")
     print("Deine Antwort (mit einer Leerzeile abschließen):")
     lines = []

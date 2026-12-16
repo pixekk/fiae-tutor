@@ -11,7 +11,7 @@ from .errors import TutorError
 from .models import Chunk, Filters, Hit, SearchResult
 from .ollama import Ollama
 from .prompts import rerank_messages
-from .state import IndexState
+from .state import PIPELINE_VERSION, IndexState
 from .store import VectorStore
 
 # Üblicher Wert aus der Literatur. Größer heißt: Spitzenplätze zählen weniger stark.
@@ -66,6 +66,11 @@ class Retriever:
         if state.config["embed_model"] != self.settings.embed_model:
             raise TutorError(
                 "Das Embedding-Modell wurde gewechselt. Bitte neu einlesen: fiae ingest",
+                code="index_outdated",
+            )
+        if state.config["pipeline"] != PIPELINE_VERSION:
+            raise TutorError(
+                "Der Index stammt von einer älteren Version. Bitte neu einlesen: fiae ingest",
                 code="index_outdated",
             )
         chunks = self.store.all_chunks()

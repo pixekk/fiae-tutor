@@ -288,6 +288,8 @@ export interface components {
             part?: string | null;
             /** Year */
             year?: number | null;
+            /** Beruf */
+            beruf?: ("fiae" | "fisi" | "fitse" | "ik" | "sk") | null;
         };
         /** ServiceHealth */
         ServiceHealth: {
@@ -306,6 +308,8 @@ export interface components {
             parts: string[];
             /** Years */
             years: number[];
+            /** Berufe */
+            berufe: ("fiae" | "fisi" | "fitse" | "ik" | "sk")[];
         };
         /** SolutionEvent */
         SolutionEvent: {
@@ -326,6 +330,8 @@ export interface components {
             file: string;
             /** Page */
             page: number | null;
+            /** Beruf */
+            beruf: ("fiae" | "fisi" | "fitse" | "ik" | "sk") | null;
             /** Label */
             label: string;
         };
@@ -337,6 +343,8 @@ export interface components {
             file: string;
             /** Page */
             page: number | null;
+            /** Beruf */
+            beruf: ("fiae" | "fisi" | "fitse" | "ik" | "sk") | null;
             /** Label */
             label: string;
             /** Title */
