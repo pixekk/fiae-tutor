@@ -25,6 +25,7 @@ class DocumentMeta:
     season: str | None = None
     paper: str | None = None
     beruf: str | None = None
+    topics: list[str] = field(default_factory=list)
 
     def label(self) -> str:
         season_year = " ".join(str(value) for value in (self.season, self.year) if value)
@@ -83,12 +84,24 @@ class Filters:
     year: int | None = None
     kind: str | None = None
     beruf: str | None = None
+    topic: str | None = None
 
     def active(self) -> dict:
-        return {key: value for key, value in asdict(self).items() if value is not None}
+        conditions = {
+            "part": self.part,
+            "year": self.year,
+            "kind": self.kind,
+            "beruf": self.beruf,
+            "topics": self.topic,
+        }
+        return {key: value for key, value in conditions.items() if value is not None}
 
     def matches(self, chunk: Chunk) -> bool:
-        return all(getattr(chunk.meta, key) == value for key, value in self.active().items())
+        conditions = self.active()
+        topic = conditions.pop("topics", None)
+        return (topic is None or topic in chunk.meta.topics) and all(
+            getattr(chunk.meta, key) == value for key, value in conditions.items()
+        )
 
 
 @dataclass

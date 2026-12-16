@@ -15,6 +15,7 @@ from .models import Chunk, Document
 from .ollama import Ollama
 from .state import FileState, IndexState, hash_file, index_config
 from .store import VectorStore
+from .topics import tag_tasks
 
 
 @dataclass
@@ -23,6 +24,7 @@ class IngestReport:
     unchanged: list[str] = field(default_factory=list)
     removed: list[str] = field(default_factory=list)
     failed: dict[str, str] = field(default_factory=dict)
+    untagged: list[str] = field(default_factory=list)
 
 
 def find_files(data_dir: Path) -> dict[str, Path]:
@@ -105,6 +107,12 @@ def run_ingest(
             report.failed[name] = str(error)
             log(f"FEHLER       {name}: {error}")
             continue
+
+        try:
+            tag_tasks(chunks, ollama)
+        except Exception as error:  # noqa: BLE001
+            report.untagged.append(name)
+            log(f"ohne Themen  {name}: {error}")
 
         vectors = ollama.embed([chunk.embedding_text() for chunk in chunks])
         # Erst alte Chunks löschen: Die neue Version kann weniger Chunks haben als die alte.

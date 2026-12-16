@@ -33,6 +33,7 @@ flowchart LR
 | `fiae_tutor/metadata.py` | Beruf, Prüfungsteil, Jahr und Art erkennen |
 | `fiae_tutor/structure.py`, `chunking.py` | Aufgaben und Überschriften erkennen, Text zerlegen |
 | `fiae_tutor/ingest.py`, `state.py` | inkrementelles Einlesen über Datei-Hashes |
+| `fiae_tutor/topics.py` | Themen-Tags pro Aufgabe vergeben |
 | `fiae_tutor/store.py`, `bm25.py`, `retrieval.py` | Vektorsuche, Stichwortsuche, Fusion, Reranking |
 | `fiae_tutor/prompts.py`, `rag.py` | Prompts und Antwort mit Quellen |
 | `fiae_tutor/quiz.py` | Lernmodus |
@@ -96,8 +97,8 @@ Im Container jeweils mit `docker compose exec backend` davor.
 | Befehl | Wirkung |
 |---|---|
 | `fiae ingest` | neue und geänderte Dateien einlesen, gelöschte entfernen (`--force`: alles neu) |
-| `fiae ask "Frage"` | Frage stellen, ohne Frage startet ein Dialog (`--teil AP1 --jahr 2023 --beruf fisi --context`) |
-| `fiae quiz "Thema"` | Aufgabe üben |
+| `fiae ask "Frage"` | Frage stellen, ohne Frage startet ein Dialog (`--teil AP1 --jahr 2023 --beruf fisi --thema sql --context`) |
+| `fiae quiz "Thema"` | Aufgabe üben, mit denselben Filtern wie `ask` |
 | `fiae chunks data/datei.pdf` | zeigen, wie eine Datei zerlegt wird, braucht weder Ollama noch Qdrant |
 | `fiae eval` | Trefferquote messen |
 | `fiae status` | Index und Verbindungen prüfen |
@@ -125,12 +126,20 @@ alle Themen, bei einzelnen Sätzen fehlt der Zusammenhang. Deshalb:
 
 Vor dem Einbetten bekommt jeder Chunk eine Kopfzeile wie `FISI | AP1 | Herbst 2023 | 2. Aufgabe`.
 
-### 3. Embedding
+### 3. Themen-Tags
+
+Beim Einlesen ordnet das Sprachmodell jeder Aufgabe bis zu drei Themen aus der festen Liste in
+`fiae_tutor/topics.py` zu. `--thema sql` sucht dann nur in passenden Aufgaben. Material ohne Aufgaben bekommt keine
+Tags und fällt bei diesem Filter heraus. Das kostet einen LLM-Aufruf pro Aufgabe, aber nur bei neuen und
+geänderten Dateien. Klappt die Zuordnung nicht, wird die Datei ohne Tags gespeichert. `fiae ingest --force` holt
+sie nach.
+
+### 4. Embedding
 
 `bge-m3` macht aus jedem Chunk einen Vektor mit 1024 Zahlen. Texte mit ähnlicher Bedeutung zeigen in eine
 ähnliche Richtung, auch wenn sie andere Wörter benutzen. Qdrant speichert die Vektoren mit den Metadaten.
 
-### 4. Retrieval
+### 5. Retrieval
 
 - **Dense:** Die Frage wird ebenfalls eingebettet, Qdrant liefert die ähnlichsten Vektoren (Kosinus).
 - **BM25:** Stichwortsuche für exakte Begriffe wie „RAID 5“ oder „3NF“. Deutsche Wörter werden auf den Stamm
@@ -138,7 +147,7 @@ Vor dem Einbetten bekommt jeder Chunk eine Kopfzeile wie `FISI | AP1 | Herbst 20
 - **Hybrid (Standard):** Reciprocal Rank Fusion verbindet beide Ranglisten anhand der Plätze.
 - **Reranking (optional):** Das Sprachmodell liest die Kandidaten und sortiert sie neu. Genauer, aber langsamer.
 
-### 5. Antwort
+### 6. Antwort
 
 Die besten Chunks landen nummeriert im Prompt. Das Modell soll jede Aussage belegen und sagen, wenn die
 Antwort fehlt. Ist schon der beste Treffer zu unähnlich (`MIN_SCORE`), wird es gar nicht erst gefragt. Bei

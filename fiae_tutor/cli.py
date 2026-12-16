@@ -12,6 +12,7 @@ from .evaluation import evaluate, hit_rate, load_questions, mean_reciprocal_rank
 from .ingest import ingest, prepare_file
 from .models import Filters
 from .state import IndexState, hash_file
+from .topics import TOPICS
 
 
 def main() -> None:
@@ -36,6 +37,7 @@ def build_parser() -> argparse.ArgumentParser:
     filters.add_argument("--teil", help="nur dieser Prüfungsteil, z. B. AP1, AP2 oder ZP (Zwischenprüfung)")
     filters.add_argument("--jahr", type=int, help="nur dieses Jahr, z. B. 2023")
     filters.add_argument("--beruf", choices=BERUFE, help="nur dieser Beruf (Standard: alle)")
+    filters.add_argument("--thema", choices=TOPICS, help="nur Aufgaben mit diesem Themen-Tag")
 
     command = commands.add_parser("ingest", help="neue und geänderte Dateien aus data/ einlesen")
     command.add_argument("--force", action="store_true", help="alles neu einlesen")
@@ -86,11 +88,13 @@ def run_ingest(args: argparse.Namespace, settings: Settings) -> int:
         f"\n{len(report.processed)} verarbeitet, {len(report.unchanged)} unverändert, "
         f"{len(report.removed)} entfernt, {len(report.failed)} fehlgeschlagen"
     )
+    if report.untagged:
+        print(f"{len(report.untagged)} ohne Themen-Tags, nachholen mit: fiae ingest --force")
     return 1 if report.failed else 0
 
 
 def filters_from(args: argparse.Namespace) -> Filters:
-    return Filters(part=args.teil, year=args.jahr, beruf=args.beruf)
+    return Filters(part=args.teil, year=args.jahr, beruf=args.beruf, topic=args.thema)
 
 
 def run_ask(args: argparse.Namespace, settings: Settings) -> None:

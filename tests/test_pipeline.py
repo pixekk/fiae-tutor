@@ -145,6 +145,53 @@ def test_index_of_an_older_version_must_be_rebuilt(tutor, material, settings):
     assert len(run_ingest(tutor).processed) == 3
 
 
+def tags_by_task(tutor):
+    return {
+        chunk.task: chunk.meta.topics
+        for chunk in tutor.store.all_chunks()
+        if chunk.file.endswith("Aufgaben.pdf") and chunk.task
+    }
+
+
+def test_tasks_are_tagged_once_and_can_be_filtered(tutor, material, fake_ollama):
+    fake_ollama.reply = '{"topics": ["netzwerk", "erfunden", "netzwerk", "hardware"]}'
+    run_ingest(tutor)
+    assert tags_by_task(tutor) == {1: ["netzwerk", "hardware"], 2: ["netzwerk", "hardware"]}
+    notes = [chunk for chunk in tutor.store.all_chunks() if chunk.file == "Datensicherung.md"]
+    assert all(chunk.meta.topics == [] for chunk in notes)
+    assert "netzwerk" in fake_ollama.chats[0]["format"]["properties"]["topics"]["items"]["enum"]
+    assert len(fake_ollama.chats) == 4
+
+    run_ingest(tutor)
+    assert len(fake_ollama.chats) == 4
+    for mode in ("dense", "bm25", "hybrid"):
+        hits = tutor.retriever.search("Vollsicherung Router", Filters(topic="netzwerk"), mode=mode).hits
+        assert hits
+        assert all("netzwerk" in hit.chunk.meta.topics for hit in hits)
+        assert tutor.retriever.search("Router", Filters(topic="sql"), mode=mode).hits == []
+
+
+@pytest.mark.parametrize("reply", ["kein JSON", "{}", '{"topics": null}'])
+def test_unusable_tags_do_not_stop_the_ingest(tutor, material, fake_ollama, reply):
+    fake_ollama.reply = reply
+    report = run_ingest(tutor)
+    assert len(report.processed) == 3
+    assert len(report.untagged) == 2
+    assert tags_by_task(tutor) == {1: [], 2: []}
+
+
+def test_missing_language_model_does_not_stop_the_ingest(settings, material, fake_ollama):
+    def without_language_model(request):
+        if request.url.path == "/api/chat":
+            return httpx.Response(404, json={"error": "model not found"})
+        return fake_ollama.handle(request)
+
+    tutor = build_tutor(settings, Ollama(settings, httpx.MockTransport(without_language_model)))
+    report = run_ingest(tutor)
+    assert len(report.processed) == 3
+    assert len(report.untagged) == 2
+
+
 def test_rerank_uses_model_order_and_ignores_invalid_numbers(tutor, material, fake_ollama):
     run_ingest(tutor)
     plain = tutor.retriever.search("Router Switch Netzwerk", rerank=False).hits
@@ -166,6 +213,7 @@ def test_answer_has_sources_and_context(tutor, material, fake_ollama):
 
 def test_unrelated_question_never_reaches_the_model(tutor, material, fake_ollama):
     run_ingest(tutor)
+    fake_ollama.chats.clear()
     answer = tutor.rag.ask("Kuchenrezept Schokolade")
     assert "".join(answer.tokens) == NO_ANSWER
     assert answer.sources == []
