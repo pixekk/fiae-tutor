@@ -17,7 +17,7 @@ class Ollama:
     def __init__(self, settings: Settings, transport: httpx.BaseTransport | None = None):
         self.settings = settings
         # Langes Lese-Timeout: Beim ersten Aufruf muss Ollama das Modell erst in den VRAM laden.
-        timeout = httpx.Timeout(10, read=300)
+        timeout = httpx.Timeout(5, read=300)
         self.http = httpx.Client(base_url=settings.ollama_url, timeout=timeout, transport=transport)
 
     def embed(self, texts: list[str]) -> list[list[float]]:
@@ -57,7 +57,9 @@ class Ollama:
             for line in response.iter_lines():
                 event = json.loads(line)
                 if "error" in event:
-                    raise TutorError(f"Ollama meldet: {event['error']}")
+                    raise TutorError(
+                        "Ollama hat die Antwort abgebrochen.", code="model_error", detail=event["error"]
+                    )
                 if content := event["message"]["content"]:
                     yield content
 
@@ -70,17 +72,28 @@ class Ollama:
             response.raise_for_status()
         return [model["name"] for model in response.json()["models"]]
 
+    def missing_models(self) -> list[str]:
+        installed = self.installed_models()
+        required = dict.fromkeys([self.settings.llm_model, self.settings.embed_model])
+        return [name for name in required if name not in installed and f"{name}:latest" not in installed]
+
     @contextmanager
     def handle_errors(self, model: str):
         try:
             yield
         except httpx.HTTPStatusError as error:
             if error.response.status_code == 404:
-                raise TutorError(f"Modell fehlt in Ollama. Bitte ausführen: ollama pull {model}") from error
+                raise TutorError(
+                    f"Modell fehlt in Ollama. Bitte ausführen: ollama pull {model}", code="model_missing"
+                ) from error
             raise TutorError(
-                f"Ollama-Fehler {error.response.status_code}: {error.response.text[:300]}"
+                f"Ollama meldet Fehler {error.response.status_code}.",
+                code="model_error",
+                detail=error.response.text[:300],
             ) from error
         except httpx.HTTPError as error:
             raise TutorError(
-                f"Ollama ist unter {self.settings.ollama_url} nicht erreichbar ({error})"
+                "Modell gerade offline. Der Rechner mit Ollama ist nicht erreichbar.",
+                code="model_offline",
+                detail=f"{self.settings.ollama_url}: {error}",
             ) from error

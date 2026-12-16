@@ -1,0 +1,160 @@
+"""Alle Endpunkte. Sie prüfen Nutzer und Eingaben, die eigentliche Arbeit macht die Pipeline."""
+
+from collections.abc import Callable, Iterator
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Request
+
+from ..app import Tutor
+from ..chunking import join_chunks
+from ..errors import TutorError
+from ..state import IndexState
+from .auth import User
+from .schemas import (
+    ApiError,
+    ChatRequest,
+    GradeRequest,
+    Health,
+    IndexedFile,
+    IngestRequest,
+    IngestStatus,
+    QuizRequest,
+    QuizTask,
+    ServiceHealth,
+    Session,
+    SolutionEvent,
+    Source,
+    SourceDetail,
+    SourcesEvent,
+    StreamEvent,
+    TokenEvent,
+)
+from .stream import Event, EventStream, stream_events
+
+router = APIRouter(prefix="/api", responses={"4XX": {"model": ApiError}, "5XX": {"model": ApiError}})
+STREAM_RESPONSE = {200: {"model": StreamEvent, "description": "Server-Sent Events, je Zeile ein StreamEvent"}}
+
+
+def get_tutor(request: Request) -> Tutor:
+    return request.app.state.tutor
+
+
+def get_user(request: Request) -> User:
+    return request.app.state.authenticator.identify(request.headers)
+
+
+CurrentTutor = Annotated[Tutor, Depends(get_tutor)]
+CurrentUser = Annotated[User, Depends(get_user)]
+
+
+def limit_rate(request: Request, user: CurrentUser) -> None:
+    request.app.state.rate_limiter.check(user.rate_limit_key)
+
+
+def require_admin(user: CurrentUser) -> None:
+    if not user.is_admin:
+        raise TutorError("Dieser Bereich ist nur für den Admin.", code="forbidden")
+
+
+@router.get("/health")
+def health(tutor: CurrentTutor) -> Health:
+    """Antwortet auch bei Störungen mit 200, damit ein ausgeschalteter GPU-PC den Container nicht stoppt."""
+    ollama = check_service(lambda: describe_models(tutor.ollama.missing_models()))
+    qdrant = check_service(lambda: f"{tutor.store.count()} Chunks")
+    return Health(ok=ollama.ok and qdrant.ok, model=tutor.settings.llm_model, ollama=ollama, qdrant=qdrant)
+
+
+def check_service(check: Callable[[], str]) -> ServiceHealth:
+    try:
+        return ServiceHealth(ok=True, message=check())
+    except TutorError as error:
+        return ServiceHealth(ok=False, message=error.message)
+
+
+def describe_models(missing: list[str]) -> str:
+    if missing:
+        raise TutorError(f"In Ollama fehlt: {', '.join(missing)}", code="model_missing")
+    return "bereit"
+
+
+@router.get("/session")
+def session(user: CurrentUser, tutor: CurrentTutor) -> Session:
+    try:
+        tutor.retriever.refresh()
+    except TutorError:
+        return Session(email=user.email, is_admin=user.is_admin, parts=[], years=[])
+    metas = [chunk.meta for chunk in tutor.retriever.chunks]
+    return Session(
+        email=user.email,
+        is_admin=user.is_admin,
+        parts=sorted({meta.part for meta in metas if meta.part}),
+        years=sorted({meta.year for meta in metas if meta.year}, reverse=True),
+    )
+
+
+@router.post(
+    "/chat", response_class=EventStream, responses=STREAM_RESPONSE, dependencies=[Depends(limit_rate)]
+)
+def chat(body: ChatRequest, tutor: CurrentTutor) -> EventStream:
+    def events() -> Iterator[Event]:
+        history = [message.model_dump() for message in body.history]
+        answer = tutor.rag.ask(body.question, history, body.filters.to_filters())
+        yield SourcesEvent(sources=[Source.from_chunk(chunk) for chunk in answer.sources])
+        for token in answer.tokens:
+            yield TokenEvent(text=token)
+
+    return stream_events(events())
+
+
+@router.get("/sources/{source_id}", dependencies=[Depends(get_user)])
+def source(source_id: str, tutor: CurrentTutor) -> SourceDetail:
+    chunk = tutor.retriever.find_chunk(source_id)
+    if chunk is None:
+        raise TutorError("Diese Quelle gibt es nach dem letzten Ingest nicht mehr.", code="not_found")
+    return SourceDetail.from_chunk(chunk)
+
+
+@router.post("/quiz", dependencies=[Depends(get_user)])
+def quiz(body: QuizRequest, tutor: CurrentTutor) -> QuizTask:
+    task = tutor.quiz.draw(body.topic, body.filters.to_filters(), body.seen)
+    return QuizTask(
+        id=task.id,
+        text=task.text,
+        source=Source.from_chunk(task.chunks[0]),
+        has_solution=bool(task.solution),
+    )
+
+
+@router.post(
+    "/quiz/{task_id}/grade",
+    response_class=EventStream,
+    responses=STREAM_RESPONSE,
+    dependencies=[Depends(limit_rate)],
+)
+def grade(task_id: str, body: GradeRequest, tutor: CurrentTutor) -> EventStream:
+    def events() -> Iterator[Event]:
+        task = tutor.quiz.get(task_id)
+        if task.solution:
+            yield SolutionEvent(text=join_chunks(task.solution), source=Source.from_chunk(task.solution[0]))
+        for token in tutor.quiz.grade(task, body.answer):
+            yield TokenEvent(text=token)
+
+    return stream_events(events())
+
+
+@router.get("/ingest", dependencies=[Depends(require_admin)])
+def ingest_status(request: Request, tutor: CurrentTutor) -> IngestStatus:
+    files = IndexState.load(tutor.settings.state_file).files
+    return IngestStatus(
+        run=request.app.state.ingest_job.run,
+        files=[
+            IndexedFile(name=name, chunks=entry.chunks, pages=entry.pages, ocr=entry.ocr)
+            for name, entry in sorted(files.items())
+        ],
+    )
+
+
+@router.post("/ingest", status_code=202, dependencies=[Depends(require_admin)])
+def start_ingest(body: IngestRequest, request: Request, tutor: CurrentTutor) -> IngestStatus:
+    request.app.state.ingest_job.start(body.force)
+    return ingest_status(request, tutor)

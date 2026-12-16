@@ -1,4 +1,4 @@
-"""Kommandozeile: fiae ingest | ask | quiz | chunks | eval | status | serve"""
+"""Kommandozeile: fiae ingest | ask | quiz | chunks | eval | status | openapi | serve"""
 
 import argparse
 import sys
@@ -20,7 +20,9 @@ def main() -> None:
     args = build_parser().parse_args()
     try:
         sys.exit(args.run(args, Settings()))
-    except (TutorError, ValueError) as error:
+    except TutorError as error:
+        sys.exit(f"Fehler: {error}" + (f"\n{error.detail}" if error.detail else ""))
+    except ValueError as error:
         sys.exit(f"Fehler: {error}")
     except (KeyboardInterrupt, EOFError):
         sys.exit("\nAbgebrochen.")
@@ -65,7 +67,11 @@ def build_parser() -> argparse.ArgumentParser:
     command = commands.add_parser("status", help="Index und Verbindungen anzeigen")
     command.set_defaults(run=run_status)
 
-    command = commands.add_parser("serve", help="Web-UI starten")
+    command = commands.add_parser("openapi", help="OpenAPI-Schema für die TypeScript-Typen schreiben")
+    command.add_argument("file", type=Path)
+    command.set_defaults(run=run_openapi)
+
+    command = commands.add_parser("serve", help="REST-API starten")
     command.add_argument("--host", default="127.0.0.1")
     command.add_argument("--port", type=int, default=8000)
     command.set_defaults(run=run_serve)
@@ -178,12 +184,18 @@ def run_status(args: argparse.Namespace, settings: Settings) -> None:
         try:
             print(f"{name}: {check()}")
         except TutorError as error:
-            print(f"{name}: {error}")
+            print(f"{name}: {error} {error.detail}")
+
+
+def run_openapi(args: argparse.Namespace, settings: Settings) -> None:
+    from .api import create_api, schema_json
+
+    args.file.write_text(schema_json(create_api(build_tutor(settings))), encoding="utf-8", newline="\n")
 
 
 def run_serve(args: argparse.Namespace, settings: Settings) -> None:
     import uvicorn
 
-    from .web import create_app
+    from .api import create_api
 
-    uvicorn.run(create_app(build_tutor(settings)), host=args.host, port=args.port)
+    uvicorn.run(create_api(build_tutor(settings)), host=args.host, port=args.port)

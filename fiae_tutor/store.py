@@ -28,7 +28,11 @@ def explain_connection_errors(method: Callable) -> Callable:
         try:
             return method(self, *args, **kwargs)
         except ResponseHandlingException as error:
-            raise TutorError(f"Qdrant ist unter {self.url} nicht erreichbar ({error})") from error
+            raise TutorError(
+                "Die Vektordatenbank Qdrant ist nicht erreichbar.",
+                code="store_offline",
+                detail=f"{self.url}: {error}",
+            ) from error
 
     return wrapper
 

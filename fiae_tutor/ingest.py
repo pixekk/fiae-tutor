@@ -4,6 +4,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import portalocker
+
 from .chunking import chunk_document
 from .config import Settings
 from .errors import TutorError
@@ -50,15 +52,33 @@ def ingest(
     force: bool = False,
     log: Callable[[str], None] = print,
 ) -> IngestReport:
+    """Bringt den Index auf den Stand von data/. Nur ein Lauf gleichzeitig, egal ob CLI oder Web-UI."""
+    settings.storage_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        with portalocker.Lock(settings.storage_dir / "ingest.lock", timeout=0):
+            return run_ingest(settings, store, ollama, force, log)
+    except portalocker.LockException as error:
+        raise TutorError("Es läuft bereits ein Ingest.", code="ingest_running") from error
+
+
+def run_ingest(
+    settings: Settings, store: VectorStore, ollama: Ollama, force: bool, log: Callable[[str], None]
+) -> IngestReport:
     files = find_files(settings.data_dir)
     state = IndexState.load(settings.state_file)
     report = IngestReport()
+
+    # Ein leerer Ordner ist fast immer ein falsch eingebundenes Volume und kein Löschwunsch.
+    if state.files and not files:
+        raise TutorError("data/ ist leer. Der bestehende Index bleibt zur Sicherheit erhalten.")
 
     # Vektoren verschiedener Modelle oder Chunk-Größen passen nicht zusammen. Dann hilft nur ein
     # Neuaufbau. Dasselbe gilt, wenn das Qdrant-Volume gelöscht wurde, der Hash-Index aber noch da ist.
     is_outdated = state.config != index_config(settings)
     is_lost = bool(state.files) and store.count() == 0
     if force or is_outdated or is_lost:
+        # Erst prüfen, ob das Modell antwortet. Sonst wäre der alte Index weg und kein neuer da.
+        ollama.embed(["Test"])
         store.reset()
         state = IndexState(index_config(settings))
         state.save(settings.state_file)

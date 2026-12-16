@@ -36,10 +36,21 @@ class Settings(BaseSettings):
 
     ocr_language: str = "deu"
 
+    admin_email: str = ""
+    rate_limit_per_minute: int = Field(10, ge=1)
+    cf_access_team_domain: str = ""
+    cf_access_aud: str = ""
+
     @model_validator(mode="after")
     def check_overlap(self) -> "Settings":
         if self.chunk_overlap * 2 > self.chunk_size:
             raise ValueError("CHUNK_OVERLAP darf höchstens halb so groß sein wie CHUNK_SIZE")
+        return self
+
+    @model_validator(mode="after")
+    def check_access(self) -> "Settings":
+        if bool(self.cf_access_team_domain) != bool(self.cf_access_aud):
+            raise ValueError("CF_ACCESS_TEAM_DOMAIN und CF_ACCESS_AUD müssen zusammen gesetzt sein")
         return self
 
     @property

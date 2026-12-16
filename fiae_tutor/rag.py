@@ -9,7 +9,9 @@ from .ollama import Message, Ollama
 from .prompts import NO_ANSWER, answer_messages, rewrite_messages
 from .retrieval import Retriever
 
+# Verlauf kürzen, damit im Kontextfenster (LLM_NUM_CTX) genug Platz für die Quellen bleibt.
 HISTORY_LIMIT = 6
+HISTORY_CHARS = 1000
 
 
 @dataclass
@@ -28,7 +30,10 @@ class RagPipeline:
     def ask(
         self, question: str, history: list[Message] | None = None, filters: Filters | None = None
     ) -> Answer:
-        history = (history or [])[-HISTORY_LIMIT:]
+        history = [
+            {"role": message["role"], "content": message["content"][:HISTORY_CHARS]}
+            for message in (history or [])[-HISTORY_LIMIT:]
+        ]
         # "Und wie ist das bei UDP?" findet allein nichts Brauchbares. Für die Suche muss die
         # Frage deshalb erst ohne den Verlauf verständlich werden.
         query = question

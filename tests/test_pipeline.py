@@ -150,8 +150,7 @@ def test_follow_up_is_rewritten_before_searching(tutor, material, fake_ollama):
 def test_quiz_draws_whole_task_and_finds_solution(tutor, material, fake_ollama):
     run_ingest(tutor)
     task = tutor.quiz.draw("Router Switch Netzwerk")
-    while task.chunks[0].task != 2:
-        task = tutor.quiz.draw("Router Switch Netzwerk", seen=[task.id])
+    assert task.chunks[0].task == 2
     assert task.chunks[0].file.endswith("Aufgaben.pdf")
     assert task.solution[0].file.endswith("Loesungen.txt")
     assert tutor.quiz.get(task.id) == task
@@ -160,6 +159,15 @@ def test_quiz_draws_whole_task_and_finds_solution(tutor, material, fake_ollama):
     prompt = fake_ollama.chats[-1]["messages"][-1]["content"]
     assert "Der Router verbindet Netze" in prompt
     assert "Meine Antwort" in prompt
+
+
+def test_quiz_ignores_unrelated_tasks_and_repeats(tutor, material):
+    run_ingest(tutor)
+    drawn = {tutor.quiz.draw("Router Switch Netzwerk").chunks[0].task for _ in range(20)}
+    assert drawn == {2}
+    task = tutor.quiz.draw("Router Switch Netzwerk")
+    with pytest.raises(TutorError, match="schon dran"):
+        tutor.quiz.draw("Router Switch Netzwerk", seen=[task.id])
 
 
 def test_quiz_without_matching_task(tutor, material):

@@ -1,0 +1,170 @@
+"""Pydantic-Modelle der API. Aus ihnen entstehen das OpenAPI-Schema und die TypeScript-Typen."""
+
+from datetime import datetime
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from ..models import Chunk, Filters
+
+
+class ApiModel(BaseModel):
+    # Felder mit Standardwert sind in Antworten immer vorhanden und in TypeScript nicht optional.
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
+
+class ApiError(ApiModel):
+    code: str
+    message: str
+
+
+class SearchFilters(ApiModel):
+    part: str | None = None
+    year: int | None = None
+
+    def to_filters(self) -> Filters:
+        return Filters(part=self.part, year=self.year)
+
+
+class ChatMessage(ApiModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(max_length=20000)
+
+
+class ChatRequest(ApiModel):
+    question: str = Field(min_length=1, max_length=4000)
+    history: list[ChatMessage] = Field(default=[], max_length=20)
+    filters: SearchFilters = SearchFilters()
+
+
+class QuizRequest(ApiModel):
+    topic: str = Field(min_length=1, max_length=300)
+    seen: list[str] = Field(default=[], max_length=500)
+    filters: SearchFilters = SearchFilters()
+
+
+class GradeRequest(ApiModel):
+    answer: str = Field(min_length=1, max_length=10000)
+
+
+class IngestRequest(ApiModel):
+    force: bool = False
+
+
+class Source(ApiModel):
+    id: str
+    file: str
+    page: int | None
+    label: str
+
+    @classmethod
+    def from_chunk(cls, chunk: Chunk) -> "Source":
+        return cls(id=chunk.id, file=chunk.file, page=chunk.page, label=chunk.source_label())
+
+
+class SourceDetail(Source):
+    title: str
+    text: str
+    kind: str
+    part: str | None
+    year: int | None
+    season: str | None
+
+    @classmethod
+    def from_chunk(cls, chunk: Chunk) -> "SourceDetail":
+        return cls(
+            id=chunk.id,
+            file=chunk.file,
+            page=chunk.page,
+            label=chunk.source_label(),
+            title=chunk.title,
+            text=chunk.text,
+            kind=chunk.meta.kind,
+            part=chunk.meta.part,
+            year=chunk.meta.year,
+            season=chunk.meta.season,
+        )
+
+
+class QuizTask(ApiModel):
+    id: str
+    text: str
+    source: Source
+    has_solution: bool
+
+
+class SourcesEvent(ApiModel):
+    type: Literal["sources"] = "sources"
+    sources: list[Source]
+
+
+class SolutionEvent(ApiModel):
+    type: Literal["solution"] = "solution"
+    text: str
+    source: Source
+
+
+class TokenEvent(ApiModel):
+    type: Literal["token"] = "token"
+    text: str
+
+
+class ErrorEvent(ApiModel):
+    type: Literal["error"] = "error"
+    code: str
+    message: str
+
+
+class DoneEvent(ApiModel):
+    type: Literal["done"] = "done"
+
+
+class StreamEvent(ApiModel):
+    """Ein Ereignis im SSE-Strom. type sagt, welche Felder folgen."""
+
+    event: Annotated[
+        SourcesEvent | SolutionEvent | TokenEvent | ErrorEvent | DoneEvent, Field(discriminator="type")
+    ]
+
+
+class Session(ApiModel):
+    email: str | None
+    is_admin: bool
+    parts: list[str]
+    years: list[int]
+
+
+class ServiceHealth(ApiModel):
+    ok: bool
+    message: str
+
+
+class Health(ApiModel):
+    ok: bool
+    model: str
+    ollama: ServiceHealth
+    qdrant: ServiceHealth
+
+
+class IndexedFile(ApiModel):
+    name: str
+    chunks: int
+    pages: int
+    ocr: bool
+
+
+class IngestRun(ApiModel):
+    running: bool = False
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+    message: str = ""
+    processed: int = 0
+    unchanged: int = 0
+    removed: int = 0
+    failed: dict[str, str] = {}
+    error: str | None = None
+
+
+class IngestStatus(ApiModel):
+    run: IngestRun
+    files: list[IndexedFile]

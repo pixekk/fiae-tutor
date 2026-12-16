@@ -1,7 +1,9 @@
 """Schritt 4 der Pipeline: zu einer Frage die passendsten Chunks finden."""
 
 import json
+import threading
 from collections import defaultdict
+from dataclasses import dataclass
 
 from .bm25 import BM25
 from .config import RetrievalMode, Settings
@@ -23,34 +25,53 @@ RANKING_SCHEMA = {
 }
 
 
+@dataclass(frozen=True)
+class KeywordIndex:
+    """Chunks und BM25-Index gehören zusammen, denn BM25 liefert Positionen in der Chunk-Liste."""
+
+    chunks: list[Chunk]
+    bm25: BM25
+
+
 class Retriever:
     def __init__(self, settings: Settings, store: VectorStore, ollama: Ollama):
         self.settings = settings
         self.store = store
         self.ollama = ollama
-        self.chunks: list[Chunk] = []
-        self.bm25 = BM25([])
+        self.index = KeywordIndex([], BM25([]))
         self.loaded_version: int | None = None
+        self.refresh_lock = threading.Lock()
+
+    @property
+    def chunks(self) -> list[Chunk]:
+        return self.index.chunks
 
     def refresh(self) -> None:
         """Lädt den BM25-Index neu, sobald ein Ingest den Hash-Index verändert hat.
 
-        So bemerkt die laufende Web-App neue Unterlagen ohne Neustart.
+        So bemerkt die laufende Web-App neue Unterlagen ohne Neustart. Die Sperre ist nötig, weil
+        die API mehrere Anfragen gleichzeitig in verschiedenen Threads bearbeitet.
         """
+        with self.refresh_lock:
+            self.load_index()
+
+    def load_index(self) -> None:
         state_file = self.settings.state_file
         if not state_file.exists():
-            raise TutorError(EMPTY_INDEX)
+            raise TutorError(EMPTY_INDEX, code="index_empty")
         version = state_file.stat().st_mtime_ns
         if version == self.loaded_version:
             return
         state = IndexState.load(state_file)
         if state.config["embed_model"] != self.settings.embed_model:
-            raise TutorError("Das Embedding-Modell wurde gewechselt. Bitte neu einlesen: fiae ingest")
+            raise TutorError(
+                "Das Embedding-Modell wurde gewechselt. Bitte neu einlesen: fiae ingest",
+                code="index_outdated",
+            )
         chunks = self.store.all_chunks()
         if not chunks:
-            raise TutorError(EMPTY_INDEX)
-        self.bm25 = BM25([chunk.embedding_text() for chunk in chunks])
-        self.chunks = chunks
+            raise TutorError(EMPTY_INDEX, code="index_empty")
+        self.index = KeywordIndex(chunks, BM25([chunk.embedding_text() for chunk in chunks]))
         self.loaded_version = version
 
     def search(
@@ -84,8 +105,13 @@ class Retriever:
         return SearchResult(hits[:limit], best_similarity)
 
     def search_keywords(self, query: str, limit: int, filters: Filters) -> list[Hit]:
-        hits = [Hit(self.chunks[index], score) for index, score in self.bm25.search(query)]
+        index = self.index
+        hits = [Hit(index.chunks[position], score) for position, score in index.bm25.search(query)]
         return [hit for hit in hits if filters.matches(hit.chunk)][:limit]
+
+    def find_chunk(self, chunk_id: str) -> Chunk | None:
+        self.refresh()
+        return next((chunk for chunk in self.chunks if chunk.id == chunk_id), None)
 
     def rerank(self, query: str, hits: list[Hit]) -> list[Hit]:
         """Lässt das Sprachmodell die Kandidaten neu sortieren.

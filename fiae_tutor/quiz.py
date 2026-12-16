@@ -15,7 +15,10 @@ from .retrieval import Retriever
 
 # Aus so vielen passenden Aufgaben wird zufällig gezogen, damit nicht immer dieselbe kommt.
 POOL_SIZE = 4
-SEARCH_LIMIT = 40
+SEARCH_LIMIT = 100
+# Eine Aufgabe passt nur, wenn sie fast so ähnlich zum Thema ist wie die beste. Sonst käme bei
+# wenigen Treffern auch Themenfremdes in die Auswahl.
+RELATIVE_SIMILARITY = 0.85
 MIN_SOLUTION_LENGTH = 20
 NO_TASK = "Zu diesem Thema habe ich keine Aufgabe in den Unterlagen gefunden."
 
@@ -42,31 +45,30 @@ class Quiz:
 
     def draw(self, topic: str, filters: Filters | None = None, seen: list[str] | None = None) -> QuizTask:
         """Sucht Aufgaben zum Thema. seen enthält die IDs schon gestellter Aufgaben."""
-        result = self.retriever.search(topic, filters, limit=SEARCH_LIMIT, rerank=False)
-        similarity = result.best_similarity
-        if similarity is not None and similarity < self.settings.min_score:
-            raise TutorError(NO_TASK)
+        # Reine Vektorsuche, weil nur die Kosinus-Ähnlichkeit sagt, WIE gut etwas passt.
+        # Die RRF-Punkte der Hybridsuche verraten nur die Reihenfolge.
+        hits = self.retriever.search(topic, filters, limit=SEARCH_LIMIT, mode="dense", rerank=False).hits
+        hits = [hit for hit in hits if hit.chunk.task is not None and hit.chunk.meta.kind != "loesung"]
+        if not hits or hits[0].score < self.settings.min_score:
+            raise TutorError(NO_TASK, code="no_task")
 
         # Mehrere Treffer können zur selben Aufgabe gehören. dict behält die Reihenfolge der Suche.
         tasks: dict[str, list[Chunk]] = {}
-        for hit in result.hits:
-            if hit.chunk.task is not None and hit.chunk.meta.kind != "loesung":
+        for hit in hits:
+            if hit.score >= RELATIVE_SIMILARITY * hits[0].score:
                 section = self.section_of(hit.chunk)
                 tasks[section[0].id] = section
-        if not tasks:
-            raise TutorError(NO_TASK)
 
         unseen = [section for key, section in tasks.items() if key not in (seen or [])]
         if not unseen:
-            raise TutorError("Alle passenden Aufgaben zu diesem Thema waren schon dran.")
+            raise TutorError("Alle passenden Aufgaben zu diesem Thema waren schon dran.", code="no_task")
         section = random.choice(unseen[:POOL_SIZE])
         return QuizTask(section, self.find_solution(section[0]))
 
     def get(self, task_id: str) -> QuizTask:
-        self.retriever.refresh()
-        chunk = next((chunk for chunk in self.retriever.chunks if chunk.id == task_id), None)
+        chunk = self.retriever.find_chunk(task_id)
         if chunk is None:
-            raise TutorError("Diese Aufgabe gibt es nicht mehr. Bitte ziehe eine neue.")
+            raise TutorError("Diese Aufgabe gibt es nicht mehr. Bitte ziehe eine neue.", code="not_found")
         return QuizTask(self.section_of(chunk), self.find_solution(chunk))
 
     def grade(self, task: QuizTask, answer: str) -> Iterator[str]:
