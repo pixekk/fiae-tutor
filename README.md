@@ -64,7 +64,7 @@ Danach läuft die Oberfläche unter <http://localhost:8080>.
 
 ### Unterlagen ablegen
 
-Unterstützt werden PDF, DOCX, Markdown und TXT, auch in Unterordnern. Teil und Jahr erkennt das System am
+Unterstützt werden PDF, DOCX, XLS, Markdown und TXT, auch in Unterordnern. Teil und Jahr erkennt das System am
 Pfad, notfalls an der ersten Seite. Namen am besten klein, mit Bindestrichen und ohne Umlaute schreiben:
 
 ```
@@ -81,7 +81,7 @@ data/
 Die Prüfungsteile heißen in Filtern `AP1`, `AP2` und `ZP` (Zwischenprüfung). Ältere Namen wie
 `AP1/2023 Herbst/Lösungen.pdf` werden weiterhin erkannt.
 
-Der Beruf kommt aus dem Pfad: `fiae`, `fisi`, `fitse`, `ik` oder `sk` als eigener Ordner oder Namensteil. Er
+Der Beruf kommt aus dem Pfad: `fiae`, `fisi`, `fitse` (auch `itse`), `ik` oder `sk` als eigener Ordner oder Namensteil. Er
 steht in der Kopfzeile der Chunks und in den Quellenangaben. Gesucht wird immer in allen Berufen, Dateien ohne
 Beruf zählen normal mit. Einschränken lässt sich die Suche mit `--beruf` oder im Auswahlfeld der Oberfläche,
 Dateien ohne Beruf bleiben dann außen vor.

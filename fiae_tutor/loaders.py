@@ -9,6 +9,7 @@ from pathlib import Path
 
 import docx
 import pypdfium2 as pdfium
+import xlrd
 from docx.table import Table
 
 from .config import Settings
@@ -16,7 +17,7 @@ from .errors import TutorError
 from .models import Document, Page
 from .structure import is_task_heading
 
-SUPPORTED_SUFFIXES = {".pdf", ".docx", ".md", ".markdown", ".txt"}
+SUPPORTED_SUFFIXES = {".pdf", ".docx", ".xls", ".md", ".markdown", ".txt"}
 
 # Weniger Zeichen als hier gelten als "Seite ohne Textlayer", also vermutlich gescannt.
 MIN_CHARS_PER_PAGE = 30
@@ -28,6 +29,8 @@ def load_document(path: Path, name: str, file_hash: str, settings: Settings) -> 
         return load_pdf(path, name, file_hash, settings)
     if suffix == ".docx":
         return Document(name, [Page(None, read_docx(path))], is_markdown=True)
+    if suffix == ".xls":
+        return Document(name, [Page(None, read_xls(path))], is_markdown=True)
     return Document(name, [Page(None, read_text(path))], is_markdown=suffix != ".txt")
 
 
@@ -104,6 +107,29 @@ def read_docx(path: Path) -> str:
         heading = re.fullmatch(r"Heading (\d)", block.style.name)
         blocks.append(f"{'#' * int(heading[1])} {block.text}" if heading else block.text)
     return clean_text("\n\n".join(blocks))
+
+
+def read_xls(path: Path) -> str:
+    with xlrd.open_workbook(path) as workbook:
+        blocks = []
+        for sheet in workbook.sheets():
+            rows = [
+                " | ".join(cell_text(cell, workbook.datemode) for cell in row).rstrip(" |")
+                for row in sheet.get_rows()
+            ]
+            if any(rows):
+                blocks.append("\n".join([f"## {sheet.name}", *filter(None, rows)]))
+    return clean_text("\n\n".join(blocks))
+
+
+def cell_text(cell: xlrd.sheet.Cell, datemode: int) -> str:
+    if cell.ctype == xlrd.XL_CELL_NUMBER:
+        return f"{cell.value:.12g}"
+    if cell.ctype == xlrd.XL_CELL_DATE:
+        return xlrd.xldate_as_datetime(cell.value, datemode).strftime("%d.%m.%Y")
+    if cell.ctype == xlrd.XL_CELL_ERROR:
+        return xlrd.error_text_from_code[cell.value]
+    return " ".join(str(cell.value).split())
 
 
 def read_text(path: Path) -> str:

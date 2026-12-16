@@ -139,6 +139,10 @@ def test_markdown_heading_path_and_code_comments():
             DocumentMeta("pruefung", "GA1", 2020, "Sommer", beruf="ik"),
         ),
         ("sk/ga2/2020-winter/aufgaben.pdf", DocumentMeta("pruefung", "GA2", 2020, "Winter", beruf="sk")),
+        (
+            "itse/ga1/2015-sommer/loesungen.pdf",
+            DocumentMeta("loesung", "GA1", 2015, "Sommer", beruf="fitse"),
+        ),
         ("statistik/risk-analyse.pdf", DocumentMeta("unterricht")),
     ],
 )

@@ -19,6 +19,7 @@ PAPERS = [
     ("algorithmen", r"\balgorithmen\b"),
     ("planung", r"planen eines softwareprodukt"),
 ]
+BERUF_ALIASES = {"itse": "fitse"}
 SEASONS = [
     ("Frühjahr", r"fruehjahr"),
     ("Sommer", r"sommer"),
@@ -44,8 +45,11 @@ def find_year(text: str) -> int | None:
 
 
 def find_beruf(text: str) -> str | None:
-    match = re.search(rf"\b({'|'.join(BERUFE)})\b", text, re.IGNORECASE)
-    return match[1].lower() if match else None
+    match = re.search(rf"\b({'|'.join([*BERUFE, *BERUF_ALIASES])})\b", text, re.IGNORECASE)
+    if match is None:
+        return None
+    name = match[1].lower()
+    return BERUF_ALIASES.get(name, name)
 
 
 def detect_metadata(document: Document) -> DocumentMeta:

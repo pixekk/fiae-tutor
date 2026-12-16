@@ -1,6 +1,9 @@
+from datetime import date
+
 import docx
 import httpx
 import pytest
+import xlwt
 from conftest import EXAM_PAGES, SOLUTION, write_pdf
 
 from fiae_tutor import loaders
@@ -72,6 +75,23 @@ def test_docx_keeps_headings_and_tables(tmp_path):
     document.save(str(tmp_path / "test.docx"))
     text = loaders.read_docx(tmp_path / "test.docx")
     assert text == "## Schichtenmodell\n\nEin Modell mit sieben Schichten.\n\nSchicht | Aufgabe"
+
+
+def test_xls_keeps_sheets_rows_and_readable_numbers(tmp_path, settings):
+    workbook = xlwt.Workbook()
+    sheet = workbook.add_sheet("Angebot")
+    for row, values in enumerate([["Bezeichnung", "", "Preis"], [], ["Blumen-\nvase", "", 0.1 + 0.2]]):
+        for column, value in enumerate(values):
+            sheet.write(row, column, value)
+    sheet.write(3, 0, 240)
+    sheet.write(3, 1, date(2024, 5, 7), xlwt.easyxf(num_format_str="DD.MM.YYYY"))
+    workbook.add_sheet("Leer")
+    workbook.save(str(tmp_path / "ALT.XLS"))
+
+    document = loaders.load_document(tmp_path / "ALT.XLS", "ALT.XLS", "hash", settings)
+    assert document.pages[0].text == (
+        "## Angebot\nBezeichnung |  | Preis\nBlumen- vase |  | 0.3\n240 | 07.05.2024"
+    )
 
 
 def test_repeated_headers_are_removed_but_content_stays():
