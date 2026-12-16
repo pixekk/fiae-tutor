@@ -1,0 +1,122 @@
+"""Testumgebung ohne GPU, Ollama, Docker und echte Unterlagen.
+
+Alle Texte sind für die Tests frei erfunden. Bitte niemals Inhalte aus data/ hierher kopieren.
+"""
+
+import json
+import zlib
+from pathlib import Path
+
+import httpx
+import pytest
+from fpdf import FPDF
+
+from fiae_tutor.app import Tutor, build_tutor
+from fiae_tutor.bm25 import tokenize
+from fiae_tutor.config import Settings
+from fiae_tutor.ollama import Ollama
+
+EXAM_PAGES = (
+    """Abschlussprüfung Übungsheft
+
+1. Aufgabe (20 Punkte)
+Eine Gärtnerei möchte ihre Pflanzen in einer relationalen Datenbank verwalten.
+a) Entwerfen Sie Tabellen in dritter Normalform.
+b) Schreiben Sie eine SQL-Abfrage für alle Pflanzen.
+""",
+    """2. Aufgabe (30 Punkte)
+Ein Verein plant ein Netzwerk mit einem Router und einem Switch.
+a) Erklären Sie den Unterschied zwischen Router und Switch.
+""",
+)
+
+SOLUTION = """1. Aufgabe (20 Punkte)
+Tabellen Pflanze und Standort, verbunden über einen Fremdschlüssel in der Datenbank.
+
+2. Aufgabe (30 Punkte)
+Der Router verbindet Netze, der Switch verbindet Geräte im selben Netzwerk.
+"""
+
+NOTES = """# Datensicherung
+
+## Vollsicherung
+Bei der Vollsicherung wird jedes Mal der komplette Datenbestand kopiert. """ + (
+    "Das braucht viel Speicherplatz, macht die Wiederherstellung aber besonders einfach. " * 3
+)
+
+
+class FakeOllama:
+    """Spielt die Ollama-API nach. Die Embeddings zählen Wörter: Gleiche Wörter ergeben ähnliche Vektoren."""
+
+    def __init__(self):
+        self.reply = "Erfundene Antwort [1]."
+        self.embedded: list[str] = []
+        self.chats: list[dict] = []
+
+    def handle(self, request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content) if request.content else {}
+        if request.url.path == "/api/embed":
+            self.embedded += body["input"]
+            return httpx.Response(200, json={"embeddings": [self.vector(text) for text in body["input"]]})
+        if request.url.path == "/api/chat":
+            self.chats.append(body)
+            events = [{"message": {"content": character}} for character in self.reply]
+            events.append({"message": {"content": ""}, "done": True})
+            return httpx.Response(200, text="\n".join(json.dumps(event) for event in events))
+        return httpx.Response(200, json={"models": [{"name": "qwen3:8b"}, {"name": "bge-m3:latest"}]})
+
+    @staticmethod
+    def vector(text: str) -> list[float]:
+        vector = [0.0] * 512
+        for token in tokenize(text):
+            vector[zlib.crc32(token.encode()) % 512] += 1
+        return vector if any(vector) else [1.0] * 512
+
+
+@pytest.fixture
+def settings(tmp_path: Path) -> Settings:
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    return Settings(
+        _env_file=None,
+        qdrant_url=":memory:",
+        data_dir=data_dir,
+        storage_dir=tmp_path / "storage",
+        chunk_size=600,
+        chunk_overlap=100,
+        min_score=0.05,
+    )
+
+
+@pytest.fixture
+def fake_ollama() -> FakeOllama:
+    return FakeOllama()
+
+
+@pytest.fixture
+def tutor(settings: Settings, fake_ollama: FakeOllama) -> Tutor:
+    return build_tutor(settings, Ollama(settings, httpx.MockTransport(fake_ollama.handle)))
+
+
+@pytest.fixture
+def material(settings: Settings) -> Path:
+    write_material(settings.data_dir)
+    return settings.data_dir
+
+
+def write_material(data_dir: Path) -> None:
+    exam_dir = data_dir / "AP2" / "2021 Sommer"
+    exam_dir.mkdir(parents=True)
+    write_pdf(exam_dir / "Aufgaben.pdf", *EXAM_PAGES)
+    (exam_dir / "Loesungen.txt").write_text(SOLUTION, encoding="utf-8")
+    (data_dir / "Datensicherung.md").write_text(NOTES, encoding="utf-8")
+
+
+def write_pdf(path: Path, *pages: str) -> None:
+    pdf = FPDF()
+    pdf.set_font("Helvetica", size=11)
+    for text in pages:
+        pdf.add_page()
+        if text:
+            pdf.multi_cell(0, 6, text)
+    pdf.output(str(path))

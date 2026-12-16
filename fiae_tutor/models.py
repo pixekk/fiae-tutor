@@ -1,0 +1,97 @@
+"""Datenstrukturen, die durch die Pipeline wandern: Datei -> Document -> Chunk -> Hit."""
+
+from dataclasses import asdict, dataclass, field
+
+
+@dataclass
+class Page:
+    number: int | None
+    text: str
+
+
+@dataclass
+class Document:
+    file: str
+    pages: list[Page]
+    is_markdown: bool = False
+    used_ocr: bool = False
+
+
+@dataclass
+class DocumentMeta:
+    kind: str = "unterricht"
+    part: str | None = None
+    year: int | None = None
+    season: str | None = None
+    paper: str | None = None
+
+    def label(self) -> str:
+        season_year = " ".join(str(value) for value in (self.season, self.year) if value)
+        kind = "Lösung" if self.kind == "loesung" else None
+        return " | ".join(value for value in (self.part, season_year, kind) if value)
+
+
+@dataclass
+class Chunk:
+    id: str
+    file: str
+    index: int
+    section: int
+    text: str
+    overlap: int
+    page: int | None
+    page_end: int | None
+    title: str
+    task: int | None
+    meta: DocumentMeta
+
+    def embedding_text(self) -> str:
+        """Text, der eingebettet wird: Inhalt plus kurze Kopfzeile.
+
+        Ein Chunk aus der Mitte einer Aufgabe verrät allein oft nicht, worum es geht.
+        Die Kopfzeile gibt dem Embedding und BM25 diesen Zusammenhang zurück.
+        """
+        header = " | ".join(value for value in (self.meta.label(), self.title) if value)
+        return f"{header}\n{self.text}" if header else self.text
+
+    def source_label(self) -> str:
+        if self.page is None:
+            return self.file
+        if self.page_end != self.page:
+            return f"{self.file}, S. {self.page}–{self.page_end}"
+        return f"{self.file}, S. {self.page}"
+
+    def to_payload(self) -> dict:
+        payload = asdict(self)
+        return {**payload.pop("meta"), **payload}
+
+    @classmethod
+    def from_payload(cls, payload: dict) -> "Chunk":
+        meta_fields = DocumentMeta.__dataclass_fields__
+        meta = DocumentMeta(**{key: payload[key] for key in meta_fields})
+        return cls(meta=meta, **{key: value for key, value in payload.items() if key not in meta_fields})
+
+
+@dataclass
+class Filters:
+    part: str | None = None
+    year: int | None = None
+    kind: str | None = None
+
+    def active(self) -> dict:
+        return {key: value for key, value in asdict(self).items() if value is not None}
+
+    def matches(self, chunk: Chunk) -> bool:
+        return all(getattr(chunk.meta, key) == value for key, value in self.active().items())
+
+
+@dataclass
+class Hit:
+    chunk: Chunk
+    score: float
+
+
+@dataclass
+class SearchResult:
+    hits: list[Hit] = field(default_factory=list)
+    best_similarity: float | None = None

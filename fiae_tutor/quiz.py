@@ -1,0 +1,116 @@
+"""Lernmodus: zieht eine Aufgabe aus den Unterlagen und bewertet die Antwort darauf."""
+
+import random
+from collections.abc import Iterator
+from dataclasses import dataclass
+from difflib import SequenceMatcher
+
+from .chunking import join_chunks
+from .config import Settings
+from .errors import TutorError
+from .models import Chunk, Filters
+from .ollama import Ollama
+from .prompts import grade_messages
+from .retrieval import Retriever
+
+# Aus so vielen passenden Aufgaben wird zufällig gezogen, damit nicht immer dieselbe kommt.
+POOL_SIZE = 4
+SEARCH_LIMIT = 40
+MIN_SOLUTION_LENGTH = 20
+NO_TASK = "Zu diesem Thema habe ich keine Aufgabe in den Unterlagen gefunden."
+
+
+@dataclass
+class QuizTask:
+    chunks: list[Chunk]
+    solution: list[Chunk]
+
+    @property
+    def id(self) -> str:
+        return self.chunks[0].id
+
+    @property
+    def text(self) -> str:
+        return join_chunks(self.chunks)
+
+
+class Quiz:
+    def __init__(self, settings: Settings, retriever: Retriever, ollama: Ollama):
+        self.settings = settings
+        self.retriever = retriever
+        self.ollama = ollama
+
+    def draw(self, topic: str, filters: Filters | None = None, seen: list[str] | None = None) -> QuizTask:
+        """Sucht Aufgaben zum Thema. seen enthält die IDs schon gestellter Aufgaben."""
+        result = self.retriever.search(topic, filters, limit=SEARCH_LIMIT, rerank=False)
+        similarity = result.best_similarity
+        if similarity is not None and similarity < self.settings.min_score:
+            raise TutorError(NO_TASK)
+
+        # Mehrere Treffer können zur selben Aufgabe gehören. dict behält die Reihenfolge der Suche.
+        tasks: dict[str, list[Chunk]] = {}
+        for hit in result.hits:
+            if hit.chunk.task is not None and hit.chunk.meta.kind != "loesung":
+                section = self.section_of(hit.chunk)
+                tasks[section[0].id] = section
+        if not tasks:
+            raise TutorError(NO_TASK)
+
+        unseen = [section for key, section in tasks.items() if key not in (seen or [])]
+        if not unseen:
+            raise TutorError("Alle passenden Aufgaben zu diesem Thema waren schon dran.")
+        section = random.choice(unseen[:POOL_SIZE])
+        return QuizTask(section, self.find_solution(section[0]))
+
+    def get(self, task_id: str) -> QuizTask:
+        self.retriever.refresh()
+        chunk = next((chunk for chunk in self.retriever.chunks if chunk.id == task_id), None)
+        if chunk is None:
+            raise TutorError("Diese Aufgabe gibt es nicht mehr. Bitte ziehe eine neue.")
+        return QuizTask(self.section_of(chunk), self.find_solution(chunk))
+
+    def grade(self, task: QuizTask, answer: str) -> Iterator[str]:
+        solution = join_chunks(task.solution) if task.solution else None
+        return self.ollama.stream(grade_messages(task.text, answer, solution))
+
+    def section_of(self, chunk: Chunk) -> list[Chunk]:
+        """Holt die vollständige Aufgabe, auch wenn sie auf mehrere Chunks verteilt ist."""
+        return [
+            other
+            for other in self.retriever.chunks
+            if other.file == chunk.file and other.section == chunk.section
+        ]
+
+    def find_solution(self, task: Chunk) -> list[Chunk]:
+        """Sucht die Lösung: zuerst in derselben Datei, dann in der Lösungsdatei derselben Prüfung."""
+        candidates = [
+            chunk
+            for chunk in self.retriever.chunks
+            if chunk.meta.kind == "loesung" and chunk.task == task.task
+        ]
+        same_file = [
+            chunk for chunk in candidates if chunk.file == task.file and chunk.section > task.section
+        ]
+        if same_file:
+            return self.usable(self.section_of(same_file[0]))
+
+        same_exam = [chunk for chunk in candidates if chunk.file != task.file and is_same_exam(task, chunk)]
+        if not same_exam:
+            return []
+        # Zu einem Termin gibt es oft mehrere Hefte. Der ähnlichste Dateiname gehört am ehesten dazu.
+        best = max(
+            same_exam, key=lambda chunk: SequenceMatcher(None, chunk.file.lower(), task.file.lower()).ratio()
+        )
+        return self.usable(self.section_of(best))
+
+    @staticmethod
+    def usable(section: list[Chunk]) -> list[Chunk]:
+        return section if len(join_chunks(section)) >= MIN_SOLUTION_LENGTH else []
+
+
+def is_same_exam(task: Chunk, solution: Chunk) -> bool:
+    """Teil und Jahr müssen bekannt und gleich sein. Lieber keine Lösung als die falsche."""
+    a, b = task.meta, solution.meta
+    if a.part is None or a.year is None:
+        return False
+    return (a.part, a.year, a.season, a.paper) == (b.part, b.year, b.season, b.paper)

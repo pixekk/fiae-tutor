@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     data_dir: Path = Path("data")
     storage_dir: Path = Path("storage")
 
-    chunk_size: int = Field(1500, ge=200)
+    chunk_size: int = Field(1500, ge=300)
     chunk_overlap: int = Field(200, ge=0)
 
     top_k: int = Field(6, ge=1)

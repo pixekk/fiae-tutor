@@ -32,5 +32,8 @@ packages = ["fiae_tutor"]
 [tool.ruff]
 line-length = 110
 
+[tool.ruff.lint]
+ignore = ["SIM905"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

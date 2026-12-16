@@ -64,6 +64,14 @@ dist/
 htmlcov/
 .ipynb_checkpoints/
 
+# --- Frontend ---
+node_modules/
+frontend/dist/
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+*.tsbuildinfo
+
 # --- Editor / Betriebssystem ---
 .idea/
 .vscode/
