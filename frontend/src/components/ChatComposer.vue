@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CornerDownLeft, Square } from '@lucide/vue'
+import { CornerDownLeft, Square, Trash2 } from '@lucide/vue'
 import { nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useChatStore } from '@/stores/chat'
 import { useHealthStore } from '@/stores/health'
@@ -36,22 +36,28 @@ function submitOnEnter(event: KeyboardEvent): void {
 </script>
 
 <template>
-  <form class="bg-bg pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]" @submit.prevent="submit">
+  <form class="bg-bg pt-3 pb-[max(2rem,env(safe-area-inset-bottom))]" @submit.prevent="submit">
     <HealthNotice />
-    <button
-      v-if="chat.turns.length"
-      type="button"
-      class="text-muted hover:text-accent mb-1 block min-h-8 text-sm underline-offset-4 hover:underline"
-      :class="{ invisible: chat.isStreaming }"
-      @click="chat.clear"
-    >
-      Verlauf löschen
-    </button>
+    <div class="mb-2.5 flex items-center">
+      <FilterBar class="opens-up" />
+      <button
+        v-if="chat.turns.length"
+        type="button"
+        class="text-muted hover:text-accent -mr-2 ml-auto flex min-h-11 shrink-0 items-center gap-1.5 px-2 text-sm sm:mr-0 sm:px-0"
+        :class="{ invisible: chat.isStreaming }"
+        aria-label="Verlauf löschen"
+        title="Verlauf löschen"
+        @click="chat.clear"
+      >
+        <Trash2 class="size-4" />
+        <span class="hidden sm:inline">Verlauf löschen</span>
+      </button>
+    </div>
     <div class="field squared">
       <textarea
         ref="input"
         v-model="question"
-        class="max-h-56 min-h-[42px] resize-none"
+        class="max-h-56 min-h-[84px] resize-none px-5 py-7"
         rows="1"
         maxlength="4000"
         aria-label="Deine Frage"
@@ -61,7 +67,7 @@ function submitOnEnter(event: KeyboardEvent): void {
       <button
         v-if="chat.isStreaming"
         type="button"
-        class="btn-send"
+        class="btn-send m-[22px] size-10"
         aria-label="Antwort anhalten"
         title="Antwort anhalten"
         @click="chat.stop"
@@ -71,7 +77,7 @@ function submitOnEnter(event: KeyboardEvent): void {
       <button
         v-else
         type="submit"
-        class="btn-send"
+        class="btn-send m-[22px] size-10"
         aria-label="Frage senden"
         title="Frage senden"
         :disabled="!question.trim() || !health.isOnline"
@@ -79,6 +85,5 @@ function submitOnEnter(event: KeyboardEvent): void {
         <CornerDownLeft class="size-[18px]" />
       </button>
     </div>
-    <FilterBar class="mt-2.5" />
   </form>
 </template>
