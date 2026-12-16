@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Moon, PanelRightClose, PanelRightOpen, Sun } from '@lucide/vue'
+import { CircleUser, LogOut, Moon, PanelRightClose, PanelRightOpen, Sun } from '@lucide/vue'
 import { useRoute } from 'vue-router'
 import { isSourcesPanelOpen } from '@/lib/sourcesPanel'
 import { isDark, toggleTheme } from '@/lib/theme'
@@ -7,12 +7,15 @@ import { useSessionStore } from '@/stores/session'
 
 const store = useSessionStore()
 const route = useRoute()
+
+// Diese Adresse beantwortet Cloudflare Access, nicht die App. Lokal gibt es sie deshalb nicht.
+const LOGOUT_URL = '/cdn-cgi/access/logout'
 </script>
 
 <template>
   <header class="border-line bg-bg/85 sticky top-0 z-10 border-b backdrop-blur-md">
     <div
-      class="mx-auto flex w-full max-w-[72rem] flex-wrap items-center gap-x-8 px-[1.125rem] pt-2 sm:py-2.5 lg:px-12"
+      class="mx-auto flex w-full max-w-[72rem] flex-wrap items-center gap-x-8 px-[1.125rem] pt-2 sm:py-2.5 lg:min-h-16 lg:px-12"
     >
       <p class="font-mono font-bold">fiae.tutor</p>
       <nav
@@ -23,10 +26,7 @@ const route = useRoute()
         <RouterLink class="tab" to="/lernmodus">Lernmodus</RouterLink>
         <RouterLink v-if="store.session.is_admin" class="tab" to="/dokumente">Dokumente</RouterLink>
       </nav>
-      <div class="ml-auto flex min-w-0 items-center gap-3">
-        <span v-if="store.session.email" class="text-muted hidden truncate text-sm md:block">
-          {{ store.session.email }}
-        </span>
+      <div class="ml-auto flex min-w-0 items-center gap-2 lg:absolute lg:top-2.5 lg:right-5">
         <button
           v-if="route.path === '/'"
           type="button"
@@ -41,10 +41,33 @@ const route = useRoute()
           type="button"
           class="icon-button"
           :aria-label="isDark ? 'Helles Design' : 'Dunkles Design'"
+          :title="isDark ? 'Helles Design' : 'Dunkles Design'"
           @click="toggleTheme"
         >
           <component :is="isDark ? Sun : Moon" class="size-5" />
         </button>
+        <template v-if="store.session.email">
+          <button
+            type="button"
+            class="icon-button"
+            aria-label="Account"
+            title="Account"
+            popovertarget="account-menu"
+          >
+            <CircleUser class="size-5" />
+          </button>
+          <div id="account-menu" popover class="account-menu">
+            <p class="text-muted text-sm">Angemeldet als</p>
+            <p class="font-medium break-all">{{ store.session.email }}</p>
+            <a
+              :href="LOGOUT_URL"
+              class="border-line hover:text-accent mt-3 flex min-h-11 items-center gap-2 border-t pt-2"
+            >
+              <LogOut class="size-4" />
+              Abmelden
+            </a>
+          </div>
+        </template>
       </div>
     </div>
   </header>
@@ -68,6 +91,23 @@ const route = useRoute()
 .icon-button:hover {
   border-color: var(--accent);
   color: var(--accent);
+}
+
+.account-menu {
+  inset: 3.875rem 1.125rem auto auto;
+  width: 16rem;
+  padding: 0.875rem 1rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 0.625rem;
+  background: var(--raised);
+  color: var(--ink);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.2);
+}
+
+@media (width >= 64rem) {
+  .account-menu {
+    right: 1.25rem;
+  }
 }
 
 .tab {
