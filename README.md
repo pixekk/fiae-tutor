@@ -64,18 +64,24 @@ Danach läuft die Oberfläche unter <http://localhost:8080>.
 ### Unterlagen ablegen
 
 Unterstützt werden PDF, DOCX, Markdown und TXT, auch in Unterordnern. Teil und Jahr erkennt das System am
-Pfad, notfalls an der ersten Seite. Bewährt hat sich:
+Pfad, notfalls an der ersten Seite. Namen am besten klein, mit Bindestrichen und ohne Umlaute schreiben:
 
 ```
 data/
-├── AP1/2023 Herbst/Aufgaben.pdf
-├── AP1/2023 Herbst/Loesungen.pdf
-├── AP2/2023 Sommer/...
-└── Netzwerke/Subnetting.md
+├── ap1/2023-fruehjahr/aufgaben.pdf
+├── ap1/2023-fruehjahr/loesungen.pdf
+├── ap2/2024-herbst/aufgaben.pdf
+├── ap2/2024-herbst/loesungen.pdf
+├── zwischenpruefung/2023-herbst/aufgaben.pdf
+└── sql-uebung-grundlagen.pdf
 ```
 
-Damit der Lernmodus eine Lösung findet, muss „Lösung“ im Dateinamen oder Ordner stehen, und Teil, Jahr und
-Termin müssen zur Aufgabe passen. Lösungen in derselben Datei funktionieren auch.
+Die Prüfungsteile heißen in Filtern `AP1`, `AP2` und `ZP` (Zwischenprüfung). Ältere Namen wie
+`AP1/2023 Herbst/Lösungen.pdf` werden weiterhin erkannt.
+
+Damit der Lernmodus eine Lösung findet, muss „loesung“ im Dateinamen stehen oder der Ordner `loesung` oder
+`loesungen` heißen, und Teil, Jahr und Termin müssen zur Aufgabe passen. Lösungen in derselben Datei
+funktionieren auch.
 
 ### Kommandozeile
 

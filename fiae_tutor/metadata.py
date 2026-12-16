@@ -7,23 +7,30 @@ from pathlib import PurePosixPath
 from .models import Document, DocumentMeta
 
 PARTS = [
-    ("AP1", r"\bAP ?1\b|abschlussprüfung,? teil ?1\b"),
-    ("AP2", r"\bAP ?2\b|abschlussprüfung,? teil ?2\b"),
+    ("AP1", r"\bAP ?1\b|abschlusspruefung,? teil ?1\b"),
+    ("AP2", r"\bAP ?2\b|abschlusspruefung,? teil ?2\b"),
     ("GA1", r"\bGA ?1\b|ganzheitliche aufgabe (?:1|I)\b"),
     ("GA2", r"\bGA ?2\b|ganzheitliche aufgabe (?:2|II)\b"),
+    ("ZP", r"\bZP\b|zwischenpruefung"),
 ]
 PAPERS = [
-    ("wiso", r"\bwiso\b|wirtschafts- und sozialkunde"),
+    ("wiso", r"\bwiso\b|wirtschafts-? und sozialkunde"),
     ("algorithmen", r"\balgorithmen\b"),
     ("planung", r"planen eines softwareprodukt"),
 ]
 SEASONS = [
-    ("Frühjahr", r"frühjahr"),
+    ("Frühjahr", r"fruehjahr"),
     ("Sommer", r"sommer"),
     ("Herbst", r"herbst"),
     ("Winter", r"winter"),
 ]
 SHORT_SEASONS = {"F": "Frühjahr", "S": "Sommer", "H": "Herbst", "W": "Winter"}
+UMLAUTS = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "Ä": "Ae", "Ö": "Oe", "Ü": "Ue", "ß": "ss"})
+
+
+def spell_out_umlauts(text: str) -> str:
+    # macOS zerlegt Umlaute in Dateinamen (u + Punkte), NFC setzt sie wieder zusammen.
+    return unicodedata.normalize("NFC", text).translate(UMLAUTS)
 
 
 def find_label(patterns: list[tuple[str, str]], text: str) -> str | None:
@@ -40,11 +47,10 @@ def detect_metadata(document: Document) -> DocumentMeta:
 
     Ordner zählen mit: "AP1/2023 Herbst/Aufgaben.pdf" liefert alle Angaben über die Ordnernamen.
     """
-    # macOS zerlegt Umlaute in Dateinamen (u + Punkte), NFC setzt sie wieder zusammen.
-    path = PurePosixPath(unicodedata.normalize("NFC", document.file))
+    path = PurePosixPath(spell_out_umlauts(document.file))
     path_text = re.sub(r"[_\-./]+", " ", str(path.with_suffix("")))
-    first_page = document.pages[0].text[:1500]
-    is_exam_page = re.search(r"abschlussprüfung", first_page, re.IGNORECASE)
+    first_page = spell_out_umlauts(document.pages[0].text[:1500])
+    is_exam_page = re.search(r"(?:abschluss|zwischen)pruefung", first_page, re.IGNORECASE)
 
     part = find_label(PARTS, path_text)
     season = find_label(SEASONS, path_text)
@@ -63,14 +69,9 @@ def detect_metadata(document: Document) -> DocumentMeta:
 
     file_name = path.stem.lower()
     folder_names = {folder.lower() for folder in path.parent.parts}
-    if re.search(r"lösung|loesung", file_name) or folder_names & {
-        "lösung",
-        "lösungen",
-        "loesung",
-        "loesungen",
-    }:
+    if "loesung" in file_name or folder_names & {"loesung", "loesungen"}:
         kind = "loesung"
-    elif part or is_exam_page or re.search(r"prüfung|pruefung", path_text, re.IGNORECASE):
+    elif part or is_exam_page or re.search(r"pruefung", path_text, re.IGNORECASE):
         kind = "pruefung"
     else:
         kind = "unterricht"

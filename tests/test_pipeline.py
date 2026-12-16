@@ -1,7 +1,7 @@
 import docx
 import httpx
 import pytest
-from conftest import write_pdf
+from conftest import EXAM_PAGES, SOLUTION, write_pdf
 
 from fiae_tutor import loaders
 from fiae_tutor.app import build_tutor
@@ -159,6 +159,19 @@ def test_quiz_draws_whole_task_and_finds_solution(tutor, material, fake_ollama):
     prompt = fake_ollama.chats[-1]["messages"][-1]["content"]
     assert "Der Router verbindet Netze" in prompt
     assert "Meine Antwort" in prompt
+
+
+def test_quiz_finds_solution_in_new_folder_scheme(tutor, settings):
+    for part in ("ap1", "zwischenpruefung"):
+        folder = settings.data_dir / part / "2023-fruehjahr"
+        folder.mkdir(parents=True)
+        write_pdf(folder / "aufgaben.pdf", *EXAM_PAGES)
+        (folder / "loesungen.txt").write_text(SOLUTION, encoding="utf-8")
+    run_ingest(tutor)
+    for part, folder in (("AP1", "ap1"), ("ZP", "zwischenpruefung")):
+        task = tutor.quiz.draw("Router Switch Netzwerk", Filters(part=part, year=2023))
+        assert task.chunks[0].file == f"{folder}/2023-fruehjahr/aufgaben.pdf"
+        assert task.solution[0].file == f"{folder}/2023-fruehjahr/loesungen.txt"
 
 
 def test_quiz_ignores_unrelated_tasks_and_repeats(tutor, material):

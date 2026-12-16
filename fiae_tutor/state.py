@@ -8,7 +8,7 @@ from pathlib import Path
 from .config import Settings
 
 # Erhöhen, wenn sich Parsing oder Chunking so ändert, dass alles neu indiziert werden muss.
-PIPELINE_VERSION = 1
+PIPELINE_VERSION = 2
 
 
 @dataclass

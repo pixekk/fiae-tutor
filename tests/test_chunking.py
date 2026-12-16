@@ -104,12 +104,43 @@ def test_markdown_heading_path_and_code_comments():
         ("AP2-2020-Sommer-WiSo.pdf", DocumentMeta("pruefung", "AP2", 2020, "Sommer", "wiso")),
         ("Prüfung 2019.pdf", DocumentMeta("pruefung", None, 2019)),
         ("Netzwerke/Subnetting.docx", DocumentMeta("unterricht")),
+        ("AP1/2023 Herbst/Aufgaben.pdf", DocumentMeta("pruefung", "AP1", 2023, "Herbst")),
+        ("AP1/2023 Frühjahr/Lösungen.pdf", DocumentMeta("loesung", "AP1", 2023, "Frühjahr")),
+        ("AP1/2023 Fru\u0308hjahr/Aufgaben.pdf", DocumentMeta("pruefung", "AP1", 2023, "Frühjahr")),
+        ("ap1/2023-fruehjahr/aufgaben.pdf", DocumentMeta("pruefung", "AP1", 2023, "Frühjahr")),
+        ("ap1/2023-fruehjahr/loesungen.pdf", DocumentMeta("loesung", "AP1", 2023, "Frühjahr")),
+        ("ap2/2024-herbst/aufgaben.pdf", DocumentMeta("pruefung", "AP2", 2024, "Herbst")),
+        ("ap2/2024-herbst/loesungen.pdf", DocumentMeta("loesung", "AP2", 2024, "Herbst")),
+        ("ap2/2024-herbst/loesungen/teil-a.pdf", DocumentMeta("loesung", "AP2", 2024, "Herbst")),
+        ("zwischenpruefung/2023-herbst/aufgaben.pdf", DocumentMeta("pruefung", "ZP", 2023, "Herbst")),
+        ("zwischenpruefung/2023-herbst/loesung.pdf", DocumentMeta("loesung", "ZP", 2023, "Herbst")),
+        ("Zwischenprüfung/2023 Herbst/Aufgaben.pdf", DocumentMeta("pruefung", "ZP", 2023, "Herbst")),
+        ("abschlusspruefung-teil-1-2022-sommer.pdf", DocumentMeta("pruefung", "AP1", 2022, "Sommer")),
+        ("abschlusspruefung-2019.pdf", DocumentMeta("pruefung", None, 2019)),
+        (
+            "ap2/2024-sommer/wirtschafts-und-sozialkunde.pdf",
+            DocumentMeta("pruefung", "AP2", 2024, "Sommer", "wiso"),
+        ),
+        ("sql-uebung-grundlagen.pdf", DocumentMeta("unterricht")),
     ],
 )
 def test_metadata_from_path(file, expected):
     assert detect_metadata(Document(file, [Page(1, "")])) == expected
 
 
-def test_metadata_from_first_page():
-    page = Page(1, "Abschlussprüfung Teil 1\nFrühjahr 2024")
-    assert detect_metadata(Document("scan.pdf", [page])) == DocumentMeta("pruefung", "AP1", 2024, "Frühjahr")
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Abschlussprüfung Teil 1\nFrühjahr 2024", DocumentMeta("pruefung", "AP1", 2024, "Frühjahr")),
+        ("Abschlusspruefung Teil 1\nFruehjahr 2024", DocumentMeta("pruefung", "AP1", 2024, "Frühjahr")),
+        ("Zwischenprüfung\nHerbst 2023", DocumentMeta("pruefung", "ZP", 2023, "Herbst")),
+    ],
+)
+def test_metadata_from_first_page(text, expected):
+    assert detect_metadata(Document("scan.pdf", [Page(1, text)])) == expected
+
+
+def test_path_wins_over_first_page():
+    page = Page(1, "Abschlussprüfung Teil 2\nSommer 2020")
+    document = Document("ap1/2023-fruehjahr/aufgaben.pdf", [page])
+    assert detect_metadata(document) == DocumentMeta("pruefung", "AP1", 2023, "Frühjahr")

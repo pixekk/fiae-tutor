@@ -33,7 +33,7 @@ def build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(required=True, metavar="BEFEHL")
 
     filters = argparse.ArgumentParser(add_help=False)
-    filters.add_argument("--teil", help="nur dieser Prüfungsteil, z. B. AP1")
+    filters.add_argument("--teil", help="nur dieser Prüfungsteil, z. B. AP1, AP2 oder ZP (Zwischenprüfung)")
     filters.add_argument("--jahr", type=int, help="nur dieses Jahr, z. B. 2023")
 
     command = commands.add_parser("ingest", help="neue und geänderte Dateien aus data/ einlesen")
