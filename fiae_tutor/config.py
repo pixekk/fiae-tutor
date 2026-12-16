@@ -1,0 +1,51 @@
+"""Alle Stellschrauben an einer Stelle. Werte kommen aus Umgebungsvariablen oder der .env."""
+
+from pathlib import Path
+from typing import Literal
+
+from pydantic import Field, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+RetrievalMode = Literal["dense", "bm25", "hybrid"]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    ollama_url: str = "http://localhost:11434"
+    llm_model: str = "qwen3:8b"
+    embed_model: str = "bge-m3"
+    llm_num_ctx: int = 8192
+    llm_temperature: float = 0.2
+    llm_think: bool = False
+
+    qdrant_url: str = "http://localhost:6333"
+    qdrant_collection: str = "unterlagen"
+
+    data_dir: Path = Path("data")
+    storage_dir: Path = Path("storage")
+
+    chunk_size: int = Field(1500, ge=200)
+    chunk_overlap: int = Field(200, ge=0)
+
+    top_k: int = Field(6, ge=1)
+    candidates: int = Field(24, ge=1)
+    retrieval_mode: RetrievalMode = "hybrid"
+    rerank: bool = False
+    min_score: float = 0.3
+
+    ocr_language: str = "deu"
+
+    @model_validator(mode="after")
+    def check_overlap(self) -> "Settings":
+        if self.chunk_overlap * 2 > self.chunk_size:
+            raise ValueError("CHUNK_OVERLAP darf höchstens halb so groß sein wie CHUNK_SIZE")
+        return self
+
+    @property
+    def state_file(self) -> Path:
+        return self.storage_dir / "index_state.json"
+
+    @property
+    def ocr_dir(self) -> Path:
+        return self.storage_dir / "ocr"
