@@ -42,7 +42,7 @@ function submitOnEnter(event: KeyboardEvent): void {
       <textarea
         ref="input"
         v-model="question"
-        class="max-h-56 min-h-[42px] resize-none sm:min-h-[70px]"
+        class="max-h-56 min-h-[42px] resize-none"
         rows="1"
         maxlength="4000"
         aria-label="Deine Frage"

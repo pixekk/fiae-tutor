@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onMounted, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import ChatComposer from '@/components/ChatComposer.vue'
 import ChatTurn from '@/components/ChatTurn.vue'
 import { isSourcesPanelOpen } from '@/lib/sourcesPanel'
@@ -11,15 +11,24 @@ const FOLLOW_DISTANCE = 160
 const chat = useChatStore()
 const session = useSessionStore()
 
+const pickedTurnId = ref<string | null>(null)
+const selectedTurnId = computed(() => pickedTurnId.value ?? chat.turns.at(-1)?.id)
+
 function scrollToEnd(): void {
   window.scrollTo({ top: document.documentElement.scrollHeight })
 }
 
 async function ask(question: string): Promise<void> {
+  pickedTurnId.value = null
   const finished = chat.ask(question, session.filters)
   await nextTick()
   scrollToEnd()
   await finished
+}
+
+function retry(id: string): void {
+  pickedTurnId.value = null
+  void chat.retry(id, session.filters)
 }
 
 watch(
@@ -59,7 +68,9 @@ onMounted(scrollToEnd)
         :key="turn.id"
         :turn="turn"
         :is-active="turn.id === chat.activeId"
-        @retry="chat.retry(turn.id, session.filters)"
+        :is-selected="turn.id === selectedTurnId"
+        @select="pickedTurnId = turn.id"
+        @retry="retry(turn.id)"
       />
       <div v-if="chat.turns.length && !chat.isStreaming" class="with-margin pb-4">
         <div>

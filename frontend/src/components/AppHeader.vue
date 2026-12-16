@@ -11,7 +11,9 @@ const route = useRoute()
 
 <template>
   <header class="border-line bg-bg/85 sticky top-0 z-10 border-b backdrop-blur-md">
-    <div class="flex w-full flex-wrap items-center gap-x-8 px-[1.125rem] pt-2 sm:py-2.5 lg:px-5">
+    <div
+      class="mx-auto flex w-full max-w-[72rem] flex-wrap items-center gap-x-8 px-[1.125rem] pt-2 sm:py-2.5 lg:px-12"
+    >
       <p class="font-mono font-bold">fiae.tutor</p>
       <nav
         class="order-last -ml-3 flex w-full sm:order-none sm:w-auto"

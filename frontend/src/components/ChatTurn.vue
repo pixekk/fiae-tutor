@@ -6,8 +6,8 @@ import { formatStats } from '@/lib/stats'
 import type { Turn } from '@/stores/chat'
 import SourceChip from './SourceChip.vue'
 
-const props = defineProps<{ turn: Turn; isActive: boolean }>()
-defineEmits<{ retry: [] }>()
+const props = defineProps<{ turn: Turn; isActive: boolean; isSelected: boolean }>()
+const emit = defineEmits<{ retry: []; select: [] }>()
 
 const openSources = ref<Record<string, boolean>>({})
 const sourceList = useTemplateRef<HTMLElement>('sourceList')
@@ -16,11 +16,16 @@ const cited = computed(
 )
 const html = computed(() => renderMarkdown(props.turn.answer, props.turn.sources.length))
 
+function showSources(): void {
+  isSourcesPanelOpen.value = true
+  emit('select')
+}
+
 async function showCitation(event: MouseEvent): Promise<void> {
   const button = (event.target as HTMLElement).closest<HTMLElement>('[data-source]')
   if (!button) return
   const index = Number(button.dataset.source) - 1
-  isSourcesPanelOpen.value = true
+  showSources()
   openSources.value[props.turn.sources[index]!.id] = true
   await nextTick()
   const chip = sourceList.value!.children[index] as HTMLElement
@@ -40,9 +45,19 @@ async function showCitation(event: MouseEvent): Promise<void> {
       </p>
       <!-- eslint-disable-next-line vue/no-v-html -->
       <div v-if="turn.answer" class="prose" @click="showCitation" v-html="html"></div>
-      <p v-if="turn.stats" class="text-muted mt-3 text-xs tabular-nums">
-        {{ formatStats(turn.stats) }}
-      </p>
+      <div class="text-muted mt-3 flex flex-wrap items-center gap-x-4 text-xs tabular-nums">
+        <p v-if="turn.stats">{{ formatStats(turn.stats) }}</p>
+        <button
+          v-if="turn.sources.length"
+          type="button"
+          class="hover:text-accent hidden underline-offset-4 hover:underline lg:block"
+          :class="{ 'text-accent': isSelected && isSourcesPanelOpen }"
+          :aria-pressed="isSelected && isSourcesPanelOpen"
+          @click="showSources"
+        >
+          {{ turn.sources.length === 1 ? '1 Quelle' : `${turn.sources.length} Quellen` }}
+        </button>
+      </div>
       <div v-if="turn.error" class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2" role="alert">
         <p class="text-red font-semibold">{{ turn.error }}</p>
         <button type="button" class="btn btn-plain" @click="$emit('retry')">
@@ -53,14 +68,15 @@ async function showCitation(event: MouseEvent): Promise<void> {
     <aside
       v-if="turn.sources.length"
       v-show="isSourcesPanelOpen"
-      class="mt-5 min-w-0 lg:mt-0"
+      class="mt-5 min-w-0 lg:fixed lg:top-[65px] lg:right-0 lg:bottom-0 lg:mt-0 lg:overflow-y-auto lg:py-7"
+      :class="{ 'lg:hidden': !isSelected }"
       aria-label="Quellen"
     >
       <ol ref="sourceList" class="grid gap-2">
         <li
           v-for="(source, index) in turn.sources"
           :key="source.id"
-          class="scroll-mt-32 scroll-mb-48"
+          class="scroll-mt-32 scroll-mb-48 lg:scroll-my-7"
         >
           <SourceChip
             v-model:open="openSources[source.id]"
