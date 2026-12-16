@@ -1,8 +1,8 @@
 <script setup lang="ts">
+import { ChevronDown } from '@lucide/vue'
 import { computed, ref, useId, watch } from 'vue'
 import { api, toApiError } from '@/api/client'
 import type { Source, SourceDetail } from '@/api/types'
-import AppIcon from './AppIcon.vue'
 
 const props = withDefaults(defineProps<{ source: Source; number?: number; isCited?: boolean }>(), {
   number: undefined,
@@ -52,9 +52,8 @@ watch(
         </span>
         <span v-if="folder" class="text-muted block">{{ folder }}</span>
       </span>
-      <AppIcon
-        name="chevron"
-        class="text-muted transition-transform duration-200"
+      <ChevronDown
+        class="text-muted size-5 shrink-0 transition-transform duration-200"
         :class="{ 'rotate-180': isOpen }"
       />
     </button>

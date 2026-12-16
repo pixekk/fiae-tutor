@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { CornerDownLeft, Square } from '@lucide/vue'
 import { nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useChatStore } from '@/stores/chat'
 import { useHealthStore } from '@/stores/health'
@@ -16,7 +17,7 @@ watch(question, async () => {
   await nextTick()
   const field = input.value!
   field.style.height = 'auto'
-  field.style.height = `${field.scrollHeight + 2}px`
+  field.style.height = `${field.scrollHeight}px`
 })
 
 function submit(): void {
@@ -37,34 +38,38 @@ function submitOnEnter(event: KeyboardEvent): void {
 <template>
   <form class="bg-bg pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]" @submit.prevent="submit">
     <HealthNotice />
-    <textarea
-      ref="input"
-      v-model="question"
-      class="field squared block max-h-56 min-h-[44px] sm:min-h-[72px] resize-none px-[14px] py-[7px]"
-      rows="1"
-      maxlength="4000"
-      aria-label="Deine Frage"
-      placeholder="Deine Frage"
-      @keydown.enter="submitOnEnter"
-    ></textarea>
-    <div class="mt-2.5 flex items-center gap-2">
-      <FilterBar />
+    <div class="field squared">
+      <textarea
+        ref="input"
+        v-model="question"
+        class="max-h-56 min-h-[42px] resize-none sm:min-h-[70px]"
+        rows="1"
+        maxlength="4000"
+        aria-label="Deine Frage"
+        placeholder="Deine Frage"
+        @keydown.enter="submitOnEnter"
+      ></textarea>
       <button
         v-if="chat.isStreaming"
         type="button"
-        class="btn btn-plain ml-auto"
+        class="btn-send"
+        aria-label="Antwort anhalten"
+        title="Antwort anhalten"
         @click="chat.stop"
       >
-        Anhalten
+        <Square class="size-4 fill-current" />
       </button>
       <button
         v-else
         type="submit"
-        class="btn btn-primary ml-auto"
+        class="btn-send"
+        aria-label="Frage senden"
+        title="Frage senden"
         :disabled="!question.trim() || !health.isOnline"
       >
-        Fragen
+        <CornerDownLeft class="size-[18px]" />
       </button>
     </div>
+    <FilterBar class="mt-2.5" />
   </form>
 </template>

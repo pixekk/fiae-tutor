@@ -2,19 +2,13 @@
 import { nextTick, onMounted, watch } from 'vue'
 import ChatComposer from '@/components/ChatComposer.vue'
 import ChatTurn from '@/components/ChatTurn.vue'
+import { isSourcesPanelOpen } from '@/lib/sourcesPanel'
 import { useChatStore } from '@/stores/chat'
-import { useHealthStore } from '@/stores/health'
 import { useSessionStore } from '@/stores/session'
 
 const FOLLOW_DISTANCE = 160
-const examples = [
-  'Was ist der Unterschied zwischen einem Router und einem Switch?',
-  'Wie bringe ich eine Tabelle in die dritte Normalform?',
-  'Welche Phasen hat ein Projekt nach dem Wasserfallmodell?',
-]
 
 const chat = useChatStore()
-const health = useHealthStore()
 const session = useSessionStore()
 
 function scrollToEnd(): void {
@@ -42,7 +36,7 @@ onMounted(scrollToEnd)
 </script>
 
 <template>
-  <main class="page">
+  <main class="page" :class="{ 'is-margin-closed': !isSourcesPanelOpen }">
     <h1 class="sr-only">Fragen an deine Unterlagen</h1>
     <div class="flex-1">
       <div v-if="!chat.turns.length" class="with-margin pt-10 pb-8 lg:pt-16">
@@ -52,24 +46,11 @@ onMounted(scrollToEnd)
             Die Antwort kommt nur aus deinen Unterlagen. Steht dort nichts dazu, erfährst du das
             auch.
           </p>
-          <ul class="mt-7 max-w-[60ch]">
-            <li
-              v-for="example in examples"
-              :key="example"
-              class="border-line border-t last:border-b"
-            >
-              <button
-                type="button"
-                class="text-accent w-full py-3 text-left leading-snug font-semibold enabled:hover:underline disabled:opacity-60"
-                :disabled="!health.isOnline"
-                @click="ask(example)"
-              >
-                {{ example }}
-              </button>
-            </li>
-          </ul>
         </div>
-        <p class="text-muted hidden pt-2 text-[0.9rem] leading-snug lg:block">
+        <p
+          v-if="isSourcesPanelOpen"
+          class="text-muted hidden pt-2 text-[0.9rem] leading-snug lg:block"
+        >
           Hier am Rand stehen die Quellen zu jeder Antwort.
         </p>
       </div>

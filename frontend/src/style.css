@@ -94,13 +94,16 @@
 
 @layer components {
   .page {
+    --margin-width: 20rem;
     position: relative;
     flex: 1;
     display: flex;
     flex-direction: column;
     width: 100%;
-    max-width: 72rem;
-    margin-inline: auto;
+  }
+
+  .page.is-margin-closed {
+    --margin-width: 0rem;
   }
 
   .with-margin {
@@ -112,24 +115,32 @@
       content: '';
       position: absolute;
       inset-block: 0;
-      right: 20rem;
+      right: var(--margin-width);
       z-index: 1;
       width: 1px;
       background: var(--accent);
       opacity: 0.4;
     }
 
+    .page.is-margin-closed::before {
+      display: none;
+    }
+
     .with-margin {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) 20rem;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 48rem) minmax(var(--margin-width), 1fr);
       padding-inline: 0;
     }
 
     .with-margin > :first-child {
-      padding-inline: 3rem;
+      grid-column: 2;
+      padding-inline: 1.5rem;
     }
 
     .with-margin > :nth-child(2) {
+      grid-column: 3;
+      justify-self: end;
+      width: var(--margin-width);
       padding-inline: 1.25rem;
     }
   }
@@ -140,7 +151,6 @@
       linear-gradient(var(--grid) 1px, transparent 1px),
       linear-gradient(90deg, var(--grid) 1px, transparent 1px);
     background-size: 14px 14px;
-    background-attachment: local;
     line-height: 28px;
   }
 
@@ -183,6 +193,8 @@
   }
 
   .field {
+    display: flex;
+    align-items: flex-end;
     width: 100%;
     border: 1px solid var(--line);
     border-radius: 0.625rem;
@@ -190,14 +202,59 @@
     transition: border-color 150ms;
   }
 
-  .field::placeholder {
+  .field:hover,
+  .field:focus-within {
+    border-color: var(--accent);
+  }
+
+  .field:has(:is(input, textarea):focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .field :is(input, textarea) {
+    flex: 1;
+    min-width: 0;
+    padding: 7px 14px;
+    background: transparent;
+    outline: none;
+  }
+
+  .field ::placeholder {
     color: var(--muted);
     opacity: 1;
   }
 
-  .field:hover,
-  .field:focus {
-    border-color: var(--accent);
+  .btn-send {
+    position: relative;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 2.25rem;
+    height: 2.25rem;
+    margin: 3px;
+    border-radius: 0.5rem;
+    background: var(--accent);
+    color: var(--on-accent);
+    transition:
+      background-color 150ms,
+      color 150ms;
+  }
+
+  /* Vergrößert die Tippfläche auf 44 Pixel, ohne dass der Knopf größer aussieht. */
+  .btn-send::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+  }
+
+  .btn-send:hover:enabled {
+    background: color-mix(in oklab, var(--accent) 86%, var(--ink));
+  }
+
+  .btn-send:disabled {
+    background: var(--sunken);
+    color: var(--muted);
   }
 
   .prose {

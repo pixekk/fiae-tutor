@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { renderMarkdown } from '@/lib/markdown'
+import { isSourcesPanelOpen } from '@/lib/sourcesPanel'
 import { formatStats } from '@/lib/stats'
 import type { Turn } from '@/stores/chat'
 import SourceChip from './SourceChip.vue'
@@ -19,6 +20,7 @@ async function showCitation(event: MouseEvent): Promise<void> {
   const button = (event.target as HTMLElement).closest<HTMLElement>('[data-source]')
   if (!button) return
   const index = Number(button.dataset.source) - 1
+  isSourcesPanelOpen.value = true
   openSources.value[props.turn.sources[index]!.id] = true
   await nextTick()
   const chip = sourceList.value!.children[index] as HTMLElement
@@ -48,7 +50,12 @@ async function showCitation(event: MouseEvent): Promise<void> {
         </button>
       </div>
     </div>
-    <aside v-if="turn.sources.length" class="mt-5 min-w-0 lg:mt-0" aria-label="Quellen">
+    <aside
+      v-if="turn.sources.length"
+      v-show="isSourcesPanelOpen"
+      class="mt-5 min-w-0 lg:mt-0"
+      aria-label="Quellen"
+    >
       <ol ref="sourceList" class="grid gap-2">
         <li
           v-for="(source, index) in turn.sources"

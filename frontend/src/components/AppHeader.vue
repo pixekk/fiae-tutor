@@ -1,16 +1,17 @@
 <script setup lang="ts">
+import { Moon, PanelRightClose, PanelRightOpen, Sun } from '@lucide/vue'
+import { useRoute } from 'vue-router'
+import { isSourcesPanelOpen } from '@/lib/sourcesPanel'
 import { isDark, toggleTheme } from '@/lib/theme'
 import { useSessionStore } from '@/stores/session'
-import AppIcon from './AppIcon.vue'
 
 const store = useSessionStore()
+const route = useRoute()
 </script>
 
 <template>
   <header class="border-line bg-bg/85 sticky top-0 z-10 border-b backdrop-blur-md">
-    <div
-      class="mx-auto flex w-full max-w-[72rem] flex-wrap items-center gap-x-8 px-[1.125rem] pt-2 sm:py-2.5 lg:px-12"
-    >
+    <div class="flex w-full flex-wrap items-center gap-x-8 px-[1.125rem] pt-2 sm:py-2.5 lg:px-5">
       <p class="font-mono font-bold">fiae.tutor</p>
       <nav
         class="order-last -ml-3 flex w-full sm:order-none sm:w-auto"
@@ -25,12 +26,22 @@ const store = useSessionStore()
           {{ store.session.email }}
         </span>
         <button
+          v-if="route.path === '/'"
           type="button"
-          class="hover:text-accent hover:border-accent border-line bg-raised grid size-11 place-items-center rounded-[0.625rem] border transition-colors"
+          class="icon-button"
+          :aria-label="isSourcesPanelOpen ? 'Quellen ausblenden' : 'Quellen einblenden'"
+          :title="isSourcesPanelOpen ? 'Quellen ausblenden' : 'Quellen einblenden'"
+          @click="isSourcesPanelOpen = !isSourcesPanelOpen"
+        >
+          <component :is="isSourcesPanelOpen ? PanelRightClose : PanelRightOpen" class="size-5" />
+        </button>
+        <button
+          type="button"
+          class="icon-button"
           :aria-label="isDark ? 'Helles Design' : 'Dunkles Design'"
           @click="toggleTheme"
         >
-          <AppIcon :name="isDark ? 'sun' : 'moon'" />
+          <component :is="isDark ? Sun : Moon" class="size-5" />
         </button>
       </div>
     </div>
@@ -38,6 +49,25 @@ const store = useSessionStore()
 </template>
 
 <style scoped>
+.icon-button {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.625rem;
+  background: var(--raised);
+  transition:
+    border-color 150ms,
+    color 150ms;
+}
+
+.icon-button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .tab {
   padding: 0.6rem 0.75rem;
   color: var(--muted);

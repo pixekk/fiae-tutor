@@ -233,7 +233,8 @@ den Port direkt erreicht, und sich so als Admin ausgeben. Deshalb ist der Port s
 selbst offen (`BIND_ADDRESS=127.0.0.1`). Wer ihn mit `0.0.0.0` im Heimnetz freigibt, sollte die JWT-Prüfung
 einschalten. Dann klappt der Zugriff allerdings nur noch über Cloudflare.
 
-Dokumente verwalten darf nur `ADMIN_EMAIL`. Das Rate-Limit gilt pro E-Mail-Adresse (`RATE_LIMIT_PER_MINUTE`).
+Die Dokumente-Seite sieht nur `ADMIN_EMAIL`. Sie zeigt den Index nur an, eingelesen wird auf dem Server mit
+`fiae ingest` (oder als Admin über `POST /api/ingest`). Das Rate-Limit gilt pro E-Mail-Adresse (`RATE_LIMIT_PER_MINUTE`).
 
 ## Entwicklung
 

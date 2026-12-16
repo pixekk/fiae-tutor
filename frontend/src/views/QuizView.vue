@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { CornerDownLeft, LoaderCircle, RefreshCw } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import FilterBar from '@/components/FilterBar.vue'
 import HealthNotice from '@/components/HealthNotice.vue'
@@ -16,6 +17,7 @@ const session = useSessionStore()
 const hasEmptyAnswer = ref(false)
 
 const isBusy = computed(() => quiz.status === 'drawing' || quiz.status === 'grading')
+const drawLabel = computed(() => (quiz.task ? 'Andere Aufgabe ziehen' : 'Aufgabe ziehen'))
 const gradeHtml = computed(() => renderMarkdown(quiz.grade))
 
 function draw(topic = quiz.topic): void {
@@ -30,40 +32,43 @@ function submit(): void {
 </script>
 
 <template>
-  <main class="page">
+  <main class="page" :class="{ 'is-margin-closed': !quiz.task }">
     <section class="with-margin pt-8 pb-6 lg:pt-12">
       <div>
         <h1 class="mb-5 text-3xl leading-tight font-bold">Prüfungsaufgabe üben</h1>
         <HealthNotice />
         <form @submit.prevent="draw()">
           <label for="topic" class="mb-1.5 block font-semibold">Thema</label>
-          <input
-            id="topic"
-            v-model="quiz.topic"
-            class="field squared h-[44px] px-[14px]"
-            maxlength="300"
-            placeholder="Zum Beispiel Normalisierung"
-            autocomplete="off"
-            required
-          />
-          <div class="mt-2.5 flex flex-wrap items-center gap-2">
-            <FilterBar />
+          <div class="field squared">
+            <input
+              id="topic"
+              v-model="quiz.topic"
+              maxlength="300"
+              placeholder="Zum Beispiel Normalisierung"
+              autocomplete="off"
+              required
+            />
             <button
               type="submit"
-              class="btn ml-auto"
-              :class="quiz.task ? 'btn-plain' : 'btn-primary'"
-              :disabled="isBusy || !health.isOnline"
+              class="btn-send"
+              :aria-label="drawLabel"
+              :title="drawLabel"
+              :disabled="isBusy || !quiz.topic.trim() || !health.isOnline"
             >
-              {{ quiz.task ? 'Andere Aufgabe ziehen' : 'Aufgabe ziehen' }}
+              <LoaderCircle v-if="quiz.status === 'drawing'" class="size-[18px] animate-spin" />
+              <RefreshCw v-else-if="quiz.task" class="size-[18px]" />
+              <CornerDownLeft v-else class="size-[18px]" />
             </button>
           </div>
+          <FilterBar class="mt-2.5" />
         </form>
-        <div v-if="!quiz.task" class="mt-7 flex max-w-[68ch] flex-wrap gap-2">
+        <div v-if="!quiz.task" class="mt-4 flex flex-wrap items-center gap-x-5">
+          <span class="text-muted text-[0.95rem]">Häufige Themen</span>
           <button
             v-for="topic in topics"
             :key="topic"
             type="button"
-            class="btn btn-plain"
+            class="text-accent min-h-11 text-[0.95rem] font-medium underline-offset-4 enabled:hover:underline disabled:opacity-50"
             :disabled="isBusy || !health.isOnline"
             @click="draw(topic)"
           >
@@ -95,22 +100,29 @@ function submit(): void {
       <section class="with-margin pt-2 pb-8">
         <form @submit.prevent="submit">
           <label for="answer" class="mb-2 block text-xl font-bold">Deine Antwort</label>
-          <textarea
-            id="answer"
-            v-model="quiz.answer"
-            class="field squared block min-h-[212px] resize-y px-[14px] py-[7px]"
-            rows="7"
-            maxlength="10000"
-            :readonly="quiz.status === 'grading'"
-          ></textarea>
-          <div class="mt-2.5 flex flex-wrap items-center justify-end gap-3">
-            <p v-if="hasEmptyAnswer" role="alert" class="text-red mr-auto font-semibold">
-              Schreib zuerst eine Antwort.
-            </p>
-            <button type="submit" class="btn btn-primary" :disabled="isBusy || !health.isOnline">
-              {{ quiz.status === 'grading' ? 'Wird bewertet' : 'Antwort bewerten' }}
+          <div class="field squared">
+            <textarea
+              id="answer"
+              v-model="quiz.answer"
+              class="min-h-[210px] resize-y"
+              rows="7"
+              maxlength="10000"
+              :readonly="quiz.status === 'grading'"
+            ></textarea>
+            <button
+              type="submit"
+              class="btn-send"
+              aria-label="Antwort bewerten"
+              title="Antwort bewerten"
+              :disabled="isBusy || !health.isOnline"
+            >
+              <LoaderCircle v-if="quiz.status === 'grading'" class="size-[18px] animate-spin" />
+              <CornerDownLeft v-else class="size-[18px]" />
             </button>
           </div>
+          <p v-if="hasEmptyAnswer" role="alert" class="text-red mt-2.5 font-semibold">
+            Schreib zuerst eine Antwort.
+          </p>
         </form>
       </section>
 

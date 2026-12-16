@@ -99,6 +99,4 @@ export const api = {
   gradeAnswer: (taskId: string, answer: string, signal: AbortSignal) =>
     streamPost(`/quiz/${taskId}/grade`, { answer }, signal),
   ingestStatus: async (): Promise<IngestStatus> => (await send('/ingest')).json(),
-  startIngest: async (force: boolean): Promise<IngestStatus> =>
-    (await post('/ingest', { force })).json(),
 }
