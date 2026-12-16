@@ -78,11 +78,21 @@ def test_session_shows_user_and_filters(client):
     assert client.get("/api/session", headers=ADMIN).json() == {
         "email": "admin@example.com",
         "is_admin": True,
+    }
+    assert client.get("/api/session").json()["is_admin"] is False
+    assert client.get("/api/filters").json() == {
         "parts": ["AP2"],
         "years": [2021],
         "berufe": [],
     }
-    assert client.get("/api/session").json()["is_admin"] is False
+
+
+def test_session_does_not_wait_for_the_index(client, indexed, monkeypatch):
+    def fail():
+        raise AssertionError("Die Anmeldung darf den Suchindex nicht laden")
+
+    monkeypatch.setattr(indexed.retriever, "refresh", fail)
+    assert client.get("/api/session", headers=ADMIN).status_code == 200
 
 
 def test_chat_can_be_limited_to_one_beruf(client):
@@ -219,7 +229,7 @@ class TestAccessToken:
         assert session["is_admin"] is True
 
     def test_header_alone_is_not_enough(self, client):
-        for path in ("/api/session", "/api/ingest", "/api/sources/x"):
+        for path in ("/api/session", "/api/filters", "/api/ingest", "/api/sources/x"):
             assert client.get(path, headers=ADMIN).status_code == 401
         for path in ("/api/chat", "/api/quiz/x/grade", "/api/quiz", "/api/ingest"):
             body = {"question": "x", "answer": "x", "topic": "x"}

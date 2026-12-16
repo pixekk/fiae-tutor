@@ -82,6 +82,45 @@
         }
       }
     },
+    "/api/filters": {
+      "get": {
+        "summary": "Filter Options",
+        "description": "Getrennt von /session, weil das Laden des Index nach Neustart oder Ingest dauern kann.",
+        "operationId": "filter_options_api_filters_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilterOptions"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/chat": {
       "post": {
         "summary": "Chat",
@@ -519,6 +558,45 @@
         ],
         "title": "ErrorEvent"
       },
+      "FilterOptions": {
+        "properties": {
+          "parts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Parts"
+          },
+          "years": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Years"
+          },
+          "berufe": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "fiae",
+                "fisi",
+                "fitse",
+                "ik",
+                "sk"
+              ]
+            },
+            "type": "array",
+            "title": "Berufe"
+          }
+        },
+        "type": "object",
+        "required": [
+          "parts",
+          "years",
+          "berufe"
+        ],
+        "title": "FilterOptions"
+      },
       "GradeRequest": {
         "properties": {
           "answer": {
@@ -839,43 +917,12 @@
           "is_admin": {
             "type": "boolean",
             "title": "Is Admin"
-          },
-          "parts": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Parts"
-          },
-          "years": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array",
-            "title": "Years"
-          },
-          "berufe": {
-            "items": {
-              "type": "string",
-              "enum": [
-                "fiae",
-                "fisi",
-                "fitse",
-                "ik",
-                "sk"
-              ]
-            },
-            "type": "array",
-            "title": "Berufe"
           }
         },
         "type": "object",
         "required": [
           "email",
-          "is_admin",
-          "parts",
-          "years",
-          "berufe"
+          "is_admin"
         ],
         "title": "Session"
       },

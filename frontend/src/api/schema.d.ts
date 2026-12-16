@@ -41,6 +41,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/filters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Filter Options
+         * @description Getrennt von /session, weil das Laden des Index nach Neustart oder Ingest dauern kann.
+         */
+        get: operations["filter_options_api_filters_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/chat": {
         parameters: {
             query?: never;
@@ -193,6 +213,15 @@ export interface components {
             /** Message */
             message: string;
         };
+        /** FilterOptions */
+        FilterOptions: {
+            /** Parts */
+            parts: string[];
+            /** Years */
+            years: number[];
+            /** Berufe */
+            berufe: ("fiae" | "fisi" | "fitse" | "ik" | "sk")[];
+        };
         /** GradeRequest */
         GradeRequest: {
             /** Answer */
@@ -317,12 +346,6 @@ export interface components {
             email: string | null;
             /** Is Admin */
             is_admin: boolean;
-            /** Parts */
-            parts: string[];
-            /** Years */
-            years: number[];
-            /** Berufe */
-            berufe: ("fiae" | "fisi" | "fitse" | "ik" | "sk")[];
         };
         /** SolutionEvent */
         SolutionEvent: {
@@ -464,6 +487,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Session"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Server Error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    filter_options_api_filters_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilterOptions"];
                 };
             };
             /** @description Client Error */

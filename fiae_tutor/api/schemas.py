@@ -152,6 +152,9 @@ class StreamEvent(ApiModel):
 class Session(ApiModel):
     email: str | None
     is_admin: bool
+
+
+class FilterOptions(ApiModel):
     parts: list[str]
     years: list[int]
     berufe: list[Beruf]

@@ -10,6 +10,7 @@ const session = useSessionStore()
 onMounted(() => {
   void health.check()
   void session.ensureLoaded()
+  void session.loadOptions()
 })
 </script>
 

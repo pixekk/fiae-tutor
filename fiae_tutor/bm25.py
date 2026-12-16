@@ -6,7 +6,9 @@ wie "RAID 5", "IPv6" oder "3NF", die in einem Embedding leicht untergehen.
 
 import math
 import re
+import threading
 from collections import Counter, defaultdict
+from functools import lru_cache
 
 import snowballstemmer
 
@@ -18,12 +20,20 @@ STOPWORDS = set(
 )
 
 stemmer = snowballstemmer.stemmer("german")
+stemmer_lock = threading.Lock()
+
+
+@lru_cache(maxsize=200_000)
+def stem(word: str) -> str:
+    """Der Stemmer ist langsam und nicht für mehrere Threads gedacht. Dieselben Wörter kommen aber ständig vor."""
+    with stemmer_lock:
+        return stemmer.stemWord(word)
 
 
 def tokenize(text: str) -> list[str]:
     """Kleinschreiben, Füllwörter entfernen, auf den Wortstamm kürzen ("Datenbanken" -> "datenbank")."""
     words = re.findall(r"\w+(?:[+#]+)?", text.lower())
-    return stemmer.stemWords([word for word in words if word not in STOPWORDS])
+    return [stem(word) for word in words if word not in STOPWORDS]
 
 
 class BM25:

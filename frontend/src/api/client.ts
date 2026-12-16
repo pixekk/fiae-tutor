@@ -1,5 +1,6 @@
 import type {
   ChatRequest,
+  FilterOptions,
   Health,
   IngestStatus,
   QuizRequest,
@@ -92,6 +93,7 @@ async function* streamPost(
 
 export const api = {
   session: async (): Promise<Session> => (await send('/session')).json(),
+  filters: async (): Promise<FilterOptions> => (await send('/filters')).json(),
   health: async (): Promise<Health> => (await send('/health')).json(),
   source: async (id: string): Promise<SourceDetail> => (await send(`/sources/${id}`)).json(),
   chat: (body: ChatRequest, signal: AbortSignal) => streamPost('/chat', body, signal),

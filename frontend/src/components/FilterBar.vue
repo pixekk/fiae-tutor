@@ -4,7 +4,7 @@ import { useSessionStore } from '@/stores/session'
 
 const store = useSessionStore()
 const hasFilters = computed(() => {
-  const { berufe, parts, years } = store.session
+  const { berufe, parts, years } = store.options
   return berufe.length + parts.length + years.length > 0
 })
 </script>
@@ -12,33 +12,33 @@ const hasFilters = computed(() => {
 <template>
   <div v-if="hasFilters" class="flex flex-wrap gap-1.5 sm:gap-2">
     <select
-      v-if="store.session.berufe.length"
+      v-if="store.options.berufe.length"
       v-model="store.filters.beruf"
       class="filter"
       aria-label="Beruf"
     >
       <option :value="null">Alle Berufe</option>
-      <option v-for="beruf in store.session.berufe" :key="beruf" :value="beruf">
+      <option v-for="beruf in store.options.berufe" :key="beruf" :value="beruf">
         {{ beruf.toUpperCase() }}
       </option>
     </select>
     <select
-      v-if="store.session.parts.length"
+      v-if="store.options.parts.length"
       v-model="store.filters.part"
       class="filter"
       aria-label="Prüfungsteil"
     >
       <option :value="null">Alle Teile</option>
-      <option v-for="part in store.session.parts" :key="part" :value="part">{{ part }}</option>
+      <option v-for="part in store.options.parts" :key="part" :value="part">{{ part }}</option>
     </select>
     <select
-      v-if="store.session.years.length"
+      v-if="store.options.years.length"
       v-model="store.filters.year"
       class="filter"
       aria-label="Jahr"
     >
       <option :value="null">Alle Jahre</option>
-      <option v-for="year in store.session.years" :key="year" :value="year">{{ year }}</option>
+      <option v-for="year in store.options.years" :key="year" :value="year">{{ year }}</option>
     </select>
   </div>
 </template>

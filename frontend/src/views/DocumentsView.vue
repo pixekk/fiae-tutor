@@ -9,7 +9,7 @@ onMounted(store.load)
 </script>
 
 <template>
-  <main class="page">
+  <main class="page is-margin-closed">
     <div class="with-margin flex-1 pt-8 pb-12 lg:pt-12">
       <section class="min-w-0">
         <h1 class="mb-6 text-3xl leading-tight font-bold">Dokumente</h1>
@@ -37,16 +37,6 @@ onMounted(store.load)
           </tbody>
         </table>
       </section>
-
-      <aside class="mt-10 min-w-0 lg:mt-0" aria-label="Einlesen">
-        <p class="text-muted text-[0.9rem] leading-snug">
-          Neue Unterlagen kommen auf dem Server in den Ordner
-          <code class="font-mono">data/</code>. Eingelesen werden sie dort mit diesem Befehl:
-        </p>
-        <code class="bg-sunken mt-3 block rounded-[0.625rem] px-3 py-2 font-mono text-[0.85rem]">
-          docker compose exec backend fiae ingest
-        </code>
-      </aside>
     </div>
   </main>
 </template>

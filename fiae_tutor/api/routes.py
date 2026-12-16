@@ -15,6 +15,7 @@ from .schemas import (
     ChatRequest,
     ChatStats,
     DoneEvent,
+    FilterOptions,
     GradeRequest,
     Health,
     IndexedFile,
@@ -80,15 +81,19 @@ def describe_models(missing: list[str]) -> str:
 
 
 @router.get("/session")
-def session(user: CurrentUser, tutor: CurrentTutor) -> Session:
+def session(user: CurrentUser) -> Session:
+    return Session(email=user.email, is_admin=user.is_admin)
+
+
+@router.get("/filters", dependencies=[Depends(get_user)])
+def filter_options(tutor: CurrentTutor) -> FilterOptions:
+    """Getrennt von /session, weil das Laden des Index nach Neustart oder Ingest dauern kann."""
     try:
         tutor.retriever.refresh()
     except TutorError:
-        return Session(email=user.email, is_admin=user.is_admin, parts=[], years=[], berufe=[])
+        return FilterOptions(parts=[], years=[], berufe=[])
     metas = [chunk.meta for chunk in tutor.retriever.chunks]
-    return Session(
-        email=user.email,
-        is_admin=user.is_admin,
+    return FilterOptions(
         parts=sorted({meta.part for meta in metas if meta.part}),
         years=sorted({meta.year for meta in metas if meta.year}, reverse=True),
         berufe=sorted({meta.beruf for meta in metas if meta.beruf}),

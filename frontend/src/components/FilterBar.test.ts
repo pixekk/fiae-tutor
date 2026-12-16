@@ -9,7 +9,7 @@ beforeEach(() => setActivePinia(createPinia()))
 describe('FilterBar', () => {
   it('sucht standardmäßig in allen Berufen und schränkt erst auf Auswahl ein', async () => {
     const store = useSessionStore()
-    store.session.berufe = ['fiae', 'fisi']
+    store.options.berufe = ['fiae', 'fisi']
     const select = mount(FilterBar).get<HTMLSelectElement>('select[aria-label="Beruf"]')
     expect(select.element.selectedOptions[0]?.text).toBe('Alle Berufe')
     expect(store.filters.beruf).toBeNull()
