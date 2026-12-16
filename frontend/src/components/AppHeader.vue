@@ -23,7 +23,7 @@ const LOGOUT_URL = '/cdn-cgi/access/logout'
         aria-label="Hauptnavigation"
       >
         <RouterLink class="tab" to="/">Fragen</RouterLink>
-        <RouterLink class="tab" to="/lernmodus">Lernmodus</RouterLink>
+        <RouterLink class="tab" to="/pruefungsmodus">Prüfungsmodus</RouterLink>
         <RouterLink v-if="store.session.is_admin" class="tab" to="/dokumente">Dokumente</RouterLink>
       </nav>
       <div class="ml-auto flex min-w-0 items-center gap-2 lg:absolute lg:top-2.5 lg:right-5">
@@ -46,28 +46,28 @@ const LOGOUT_URL = '/cdn-cgi/access/logout'
         >
           <component :is="isDark ? Sun : Moon" class="size-5" />
         </button>
-        <template v-if="store.session.email">
-          <button
-            type="button"
-            class="icon-button"
-            aria-label="Account"
-            title="Account"
-            popovertarget="account-menu"
+        <button
+          type="button"
+          class="icon-button"
+          aria-label="Account"
+          :title="store.session.email ? 'Account' : 'Anmeldung wird geladen'"
+          :disabled="!store.session.email"
+          popovertarget="account-menu"
+        >
+          <CircleUser class="size-5" />
+        </button>
+        <div v-if="store.session.email" id="account-menu" popover class="account-menu">
+          <p class="text-muted text-sm">Angemeldet als</p>
+          <p class="font-medium break-all">{{ store.session.email }}</p>
+          <a
+            :href="LOGOUT_URL"
+            class="border-line hover:text-accent mt-3 flex min-h-11 items-center gap-2 border-t pt-2"
+            @click="store.forget"
           >
-            <CircleUser class="size-5" />
-          </button>
-          <div id="account-menu" popover class="account-menu">
-            <p class="text-muted text-sm">Angemeldet als</p>
-            <p class="font-medium break-all">{{ store.session.email }}</p>
-            <a
-              :href="LOGOUT_URL"
-              class="border-line hover:text-accent mt-3 flex min-h-11 items-center gap-2 border-t pt-2"
-            >
-              <LogOut class="size-4" />
-              Abmelden
-            </a>
-          </div>
-        </template>
+            <LogOut class="size-4" />
+            Abmelden
+          </a>
+        </div>
       </div>
     </div>
   </header>
@@ -88,9 +88,13 @@ const LOGOUT_URL = '/cdn-cgi/access/logout'
     color 150ms;
 }
 
-.icon-button:hover {
+.icon-button:hover:enabled {
   border-color: var(--accent);
   color: var(--accent);
+}
+
+.icon-button:disabled {
+  opacity: 0.5;
 }
 
 .account-menu {

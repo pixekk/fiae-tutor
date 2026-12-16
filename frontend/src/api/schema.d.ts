@@ -95,7 +95,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/quiz": {
+    "/api/exam/next": {
         parameters: {
             query?: never;
             header?: never;
@@ -104,15 +104,15 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Quiz */
-        post: operations["quiz_api_quiz_post"];
+        /** Next Exam Task */
+        post: operations["next_exam_task_api_exam_next_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/quiz/{task_id}/grade": {
+    "/api/exam/grade": {
         parameters: {
             query?: never;
             header?: never;
@@ -121,8 +121,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Grade */
-        post: operations["grade_api_quiz__task_id__grade_post"];
+        /** Grade Exam Answer */
+        post: operations["grade_exam_answer_api_exam_grade_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -213,6 +213,52 @@ export interface components {
             /** Message */
             message: string;
         };
+        /**
+         * ExamGrade
+         * @description Einschätzung des Modells, keine offizielle Bewertung. Ohne solution wurde nur grob geprüft.
+         */
+        ExamGrade: {
+            /** Correct */
+            correct: string[];
+            /** Missing */
+            missing: string[];
+            /** Percent */
+            percent: number;
+            /** Hint */
+            hint: string;
+            solution: components["schemas"]["Solution"] | null;
+        };
+        /** ExamRequest */
+        ExamRequest: {
+            /**
+             * Keyword
+             * @description Leer: zufällige Aufgabe
+             * @default
+             */
+            keyword: string;
+            /**
+             * Seen
+             * @default []
+             */
+            seen: string[];
+            /** @default {} */
+            filters: components["schemas"]["SearchFilters"];
+            /**
+             * Allow Without Solution
+             * @default false
+             */
+            allow_without_solution: boolean;
+        };
+        /** ExamTask */
+        ExamTask: {
+            /** Id */
+            id: string;
+            /** Text */
+            text: string;
+            source: components["schemas"]["Source"];
+            /** Has Solution */
+            has_solution: boolean;
+        };
         /** FilterOptions */
         FilterOptions: {
             /** Parts */
@@ -221,9 +267,13 @@ export interface components {
             years: number[];
             /** Berufe */
             berufe: ("fiae" | "fisi" | "fitse" | "ik" | "sk")[];
+            /** Topics */
+            topics: string[];
         };
         /** GradeRequest */
         GradeRequest: {
+            /** Task Id */
+            task_id: string;
             /** Answer */
             answer: string;
         };
@@ -302,28 +352,6 @@ export interface components {
             /** Files */
             files: components["schemas"]["IndexedFile"][];
         };
-        /** QuizRequest */
-        QuizRequest: {
-            /** Topic */
-            topic: string;
-            /**
-             * Seen
-             * @default []
-             */
-            seen: string[];
-            /** @default {} */
-            filters: components["schemas"]["SearchFilters"];
-        };
-        /** QuizTask */
-        QuizTask: {
-            /** Id */
-            id: string;
-            /** Text */
-            text: string;
-            source: components["schemas"]["Source"];
-            /** Has Solution */
-            has_solution: boolean;
-        };
         /** SearchFilters */
         SearchFilters: {
             /** Part */
@@ -332,6 +360,11 @@ export interface components {
             year?: number | null;
             /** Beruf */
             beruf?: ("fiae" | "fisi" | "fitse" | "ik" | "sk") | null;
+            /**
+             * Topic
+             * @description Themen-Tag aus dem Ingest
+             */
+            topic?: string | null;
         };
         /** ServiceHealth */
         ServiceHealth: {
@@ -347,13 +380,8 @@ export interface components {
             /** Is Admin */
             is_admin: boolean;
         };
-        /** SolutionEvent */
-        SolutionEvent: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "solution";
+        /** Solution */
+        Solution: {
             /** Text */
             text: string;
             source: components["schemas"]["Source"];
@@ -412,7 +440,7 @@ export interface components {
          */
         StreamEvent: {
             /** Event */
-            event: components["schemas"]["SourcesEvent"] | components["schemas"]["SolutionEvent"] | components["schemas"]["TokenEvent"] | components["schemas"]["ErrorEvent"] | components["schemas"]["DoneEvent"];
+            event: components["schemas"]["SourcesEvent"] | components["schemas"]["TokenEvent"] | components["schemas"]["ErrorEvent"] | components["schemas"]["DoneEvent"];
         };
         /** TokenEvent */
         TokenEvent: {
@@ -629,7 +657,7 @@ export interface operations {
             };
         };
     };
-    quiz_api_quiz_post: {
+    next_exam_task_api_exam_next_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -638,7 +666,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["QuizRequest"];
+                "application/json": components["schemas"]["ExamRequest"];
             };
         };
         responses: {
@@ -648,7 +676,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["QuizTask"];
+                    "application/json": components["schemas"]["ExamTask"];
                 };
             };
             /** @description Client Error */
@@ -671,13 +699,11 @@ export interface operations {
             };
         };
     };
-    grade_api_quiz__task_id__grade_post: {
+    grade_exam_answer_api_exam_grade_post: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                task_id: string;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody: {
@@ -686,13 +712,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Server-Sent Events, je Zeile ein StreamEvent */
+            /** @description Successful Response */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/event-stream": components["schemas"]["StreamEvent"];
+                    "application/json": components["schemas"]["ExamGrade"];
                 };
             };
             /** @description Client Error */
@@ -701,7 +727,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/event-stream": components["schemas"]["ApiError"];
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
             /** @description Server Error */
@@ -710,7 +736,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/event-stream": components["schemas"]["ApiError"];
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
         };

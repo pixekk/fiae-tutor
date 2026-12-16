@@ -7,10 +7,11 @@ export const router = createRouter({
   routes: [
     { path: '/', component: ChatView, meta: { title: 'Fragen' } },
     {
-      path: '/lernmodus',
-      component: () => import('./views/QuizView.vue'),
-      meta: { title: 'Lernmodus' },
+      path: '/pruefungsmodus',
+      component: () => import('./views/ExamView.vue'),
+      meta: { title: 'Prüfungsmodus' },
     },
+    { path: '/lernmodus', redirect: '/pruefungsmodus' },
     {
       path: '/dokumente',
       component: () => import('./views/DocumentsView.vue'),

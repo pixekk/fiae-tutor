@@ -2,11 +2,22 @@
 import { computed } from 'vue'
 import { useSessionStore } from '@/stores/session'
 
+defineProps<{ withTopic?: boolean }>()
+const topic = defineModel<string | null>('topic', { default: null })
+
+const ABBREVIATIONS = ['sql', 'oop', 'uml']
+
 const store = useSessionStore()
 const hasFilters = computed(() => {
   const { berufe, parts, years } = store.options
   return berufe.length + parts.length + years.length > 0
 })
+
+function topicLabel(name: string): string {
+  return ABBREVIATIONS.includes(name)
+    ? name.toUpperCase()
+    : name.charAt(0).toUpperCase() + name.slice(1)
+}
 </script>
 
 <template>
@@ -39,6 +50,17 @@ const hasFilters = computed(() => {
     >
       <option :value="null">Alle Jahre</option>
       <option v-for="year in store.options.years" :key="year" :value="year">{{ year }}</option>
+    </select>
+    <select
+      v-if="withTopic && store.options.topics.length"
+      v-model="topic"
+      class="filter"
+      aria-label="Thema"
+    >
+      <option :value="null">Alle Themen</option>
+      <option v-for="name in store.options.topics" :key="name" :value="name">
+        {{ topicLabel(name) }}
+      </option>
     </select>
   </div>
 </template>

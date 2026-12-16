@@ -78,6 +78,10 @@ class Chunk:
         return cls(meta=meta, **{key: value for key, value in payload.items() if key not in meta_fields})
 
 
+# WiSo ist in den Metadaten ein Heft (paper) innerhalb einer Prüfung. Auswählen lässt es sich wie ein Teil.
+WISO_PART = "WiSo"
+
+
 @dataclass
 class Filters:
     part: str | None = None
@@ -87,8 +91,10 @@ class Filters:
     topic: str | None = None
 
     def active(self) -> dict:
+        is_wiso = self.part is not None and self.part.lower() == WISO_PART.lower()
         conditions = {
-            "part": self.part,
+            "part": None if is_wiso else self.part,
+            "paper": "wiso" if is_wiso else None,
             "year": self.year,
             "kind": self.kind,
             "beruf": self.beruf,

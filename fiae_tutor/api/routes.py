@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Request
 from ..app import Tutor
 from ..chunking import join_chunks
 from ..errors import TutorError
+from ..models import WISO_PART
 from ..state import IndexState
 from .auth import User
 from .schemas import (
@@ -15,17 +16,18 @@ from .schemas import (
     ChatRequest,
     ChatStats,
     DoneEvent,
+    ExamGrade,
+    ExamRequest,
+    ExamTask,
     FilterOptions,
     GradeRequest,
     Health,
     IndexedFile,
     IngestRequest,
     IngestStatus,
-    QuizRequest,
-    QuizTask,
     ServiceHealth,
     Session,
-    SolutionEvent,
+    Solution,
     Source,
     SourceDetail,
     SourcesEvent,
@@ -91,12 +93,14 @@ def filter_options(tutor: CurrentTutor) -> FilterOptions:
     try:
         tutor.retriever.refresh()
     except TutorError:
-        return FilterOptions(parts=[], years=[], berufe=[])
+        return FilterOptions(parts=[], years=[], berufe=[], topics=[])
     metas = [chunk.meta for chunk in tutor.retriever.chunks]
+    has_wiso = any(meta.paper == "wiso" for meta in metas)
     return FilterOptions(
-        parts=sorted({meta.part for meta in metas if meta.part}),
+        parts=sorted({meta.part for meta in metas if meta.part}) + [WISO_PART] * has_wiso,
         years=sorted({meta.year for meta in metas if meta.year}, reverse=True),
         berufe=sorted({meta.beruf for meta in metas if meta.beruf}),
+        topics=sorted({topic for meta in metas for topic in meta.topics}),
     )
 
 
@@ -123,10 +127,12 @@ def source(source_id: str, tutor: CurrentTutor) -> SourceDetail:
     return SourceDetail.from_chunk(chunk)
 
 
-@router.post("/quiz", dependencies=[Depends(get_user)])
-def quiz(body: QuizRequest, tutor: CurrentTutor) -> QuizTask:
-    task = tutor.quiz.draw(body.topic, body.filters.to_filters(), body.seen)
-    return QuizTask(
+@router.post("/exam/next", dependencies=[Depends(limit_rate)])
+def next_exam_task(body: ExamRequest, tutor: CurrentTutor) -> ExamTask:
+    task = tutor.quiz.draw(
+        body.keyword.strip(), body.filters.to_filters(), body.seen, body.allow_without_solution
+    )
+    return ExamTask(
         id=task.id,
         text=task.text,
         source=Source.from_chunk(task.chunks[0]),
@@ -134,22 +140,14 @@ def quiz(body: QuizRequest, tutor: CurrentTutor) -> QuizTask:
     )
 
 
-@router.post(
-    "/quiz/{task_id}/grade",
-    response_class=EventStream,
-    responses=STREAM_RESPONSE,
-    dependencies=[Depends(limit_rate)],
-)
-def grade(task_id: str, body: GradeRequest, tutor: CurrentTutor) -> EventStream:
-    def events() -> Iterator[Event]:
-        task = tutor.quiz.get(task_id)
-        if task.solution:
-            yield SolutionEvent(text=join_chunks(task.solution), source=Source.from_chunk(task.solution[0]))
-        for token in tutor.quiz.grade(task, body.answer):
-            yield TokenEvent(text=token)
-        yield DoneEvent()
-
-    return stream_events(events())
+@router.post("/exam/grade", dependencies=[Depends(limit_rate)])
+def grade_exam_answer(body: GradeRequest, tutor: CurrentTutor) -> ExamGrade:
+    task = tutor.quiz.get(body.task_id)
+    grade = tutor.quiz.grade(task, body.answer)
+    solution = None
+    if task.solution:
+        solution = Solution(text=join_chunks(task.solution), source=Source.from_chunk(task.solution[0]))
+    return ExamGrade(**grade.model_dump(), solution=solution)
 
 
 @router.get("/ingest", dependencies=[Depends(require_admin)])

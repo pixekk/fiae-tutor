@@ -2,7 +2,7 @@
 
 Ein lokales RAG-System zum Lernen für die IHK-Abschlussprüfungen (Fachinformatiker Anwendungsentwicklung,
 AP1 und AP2). Du stellst Fragen zu deinen eigenen Unterlagen und bekommst Antworten mit Quelle und Seite.
-Im Lernmodus zieht das System eine Aufgabe, wartet auf deine Antwort und bewertet sie.
+Im Prüfungsmodus zieht das System eine Aufgabe, wartet auf deine Antwort und schätzt sie ein.
 
 Die Pipeline ist selbst gebaut, ohne LangChain oder LlamaIndex. Ziel ist, zu verstehen, wie RAG funktioniert.
 
@@ -37,7 +37,7 @@ flowchart LR
 | `fiae_tutor/store.py`, `bm25.py`, `retrieval.py` | Vektorsuche, Stichwortsuche, Fusion, Reranking |
 | `fiae_tutor/prompts.py`, `rag.py` | Prompts und Antwort mit Quellen |
 | `fiae_tutor/intent.py`, `guard.py` | Eingaben einordnen, Antworten filtern |
-| `fiae_tutor/quiz.py` | Lernmodus |
+| `fiae_tutor/quiz.py` | Prüfungsmodus |
 | `fiae_tutor/evaluation.py` | Trefferquote messen |
 | `fiae_tutor/api/` | REST-API, Anmeldung, Rate-Limit |
 | `fiae_tutor/cli.py` | Kommandozeile |
@@ -87,9 +87,13 @@ steht in der Kopfzeile der Chunks und in den Quellenangaben. Gesucht wird immer 
 Beruf zählen normal mit. Einschränken lässt sich die Suche mit `--beruf` oder im Auswahlfeld der Oberfläche,
 Dateien ohne Beruf bleiben dann außen vor.
 
-Damit der Lernmodus eine Lösung findet, muss „loesung“ im Dateinamen stehen oder der Ordner `loesung` oder
-`loesungen` heißen, und Beruf, Teil, Jahr und Termin müssen zur Aufgabe passen. Lösungen in derselben Datei
-funktionieren auch.
+Damit der Prüfungsmodus eine Lösung findet, muss „loesung“ im Dateinamen stehen oder der Ordner `loesung` oder
+`loesungen` heißen. Gesucht wird in dieser Reihenfolge:
+
+1. in derselben Datei hinter der Aufgabe
+2. im selben Prüfungsordner, auch mit Unterordnern `aufgaben/` und `loesungen/`. Enthält ein Ordner mehrere Hefte,
+   müssen die Namen bis auf „aufgaben“ und „loesung“ gleich sein: `uml-uebung.pdf` und `uml-uebung-loesung.pdf`
+3. in einer anderen Datei mit gleichem Beruf, Teil, Jahr und Termin
 
 ### Kommandozeile
 
@@ -99,7 +103,7 @@ Im Container jeweils mit `docker compose exec backend` davor.
 |---|---|
 | `fiae ingest` | neue und geänderte Dateien einlesen, gelöschte entfernen (`--force`: alles neu) |
 | `fiae ask "Frage"` | Frage stellen, ohne Frage startet ein Dialog (`--teil AP1 --jahr 2023 --beruf fisi --thema sql --context`) |
-| `fiae quiz "Thema"` | Aufgabe üben, mit denselben Filtern wie `ask` |
+| `fiae quiz "Stichwort"` | Aufgabe üben, ohne Stichwort zufällig, mit denselben Filtern wie `ask` |
 | `fiae chunks data/datei.pdf` | zeigen, wie eine Datei zerlegt wird, braucht weder Ollama noch Qdrant |
 | `fiae eval` | Trefferquote messen |
 | `fiae status` | Index und Verbindungen prüfen |
@@ -159,6 +163,16 @@ Antwort fehlt. Ist schon der beste Treffer zu unähnlich (`MIN_SCORE`), wird es 
 Folgefragen formuliert das Modell die Frage zuerst so um, dass sie ohne den Verlauf verständlich ist.
 
 Eine Garantie ist das nicht. Sprachmodelle machen Fehler, deshalb sind die Quellen anklickbar.
+
+### 7. Prüfungsmodus
+
+Das Backend zieht zufällig eine Aufgabe, die zu Beruf, Teil, Jahr und Themen-Tag passt. WiSo lässt sich wie ein
+Prüfungsteil auswählen. Mit einem Stichwort kommt die Aufgabe aus den ähnlichsten Treffern. Aufgaben ohne Lösung gibt
+es nur, wenn man sie erlaubt.
+
+Das Modell vergleicht die Antwort mit der Musterlösung und liefert JSON nach einem festen Schema: was stimmt, was
+fehlt, Prozent und ein Tipp. Ohne Musterlösung prüft es nur grob, das steht dann auch dabei. Es bleibt eine
+Einschätzung und ist keine offizielle Bewertung. Die Statistik liegt nur im Browser.
 
 ### Schutz vor Prompt Injection
 
@@ -285,6 +299,6 @@ ausführen, ein Test erinnert daran. Alle Tests laufen ohne GPU und mit frei erf
 ## Ausblick: Fine-Tuning
 
 Später sollen aus den Unterlagen Frage-Antwort-Paare entstehen, mit denen ein Modell per QLoRA trainiert wird.
-Dafür ist schon vorgesorgt: `VectorStore.all_chunks()` liefert alle Chunks mit Metadaten, der Lernmodus ordnet
+Dafür ist schon vorgesorgt: `VectorStore.all_chunks()` liefert alle Chunks mit Metadaten, der Prüfungsmodus ordnet
 Aufgaben und Lösungen einander zu, und ein fertiges Modell lässt sich in Ollama importieren und über
 `LLM_MODEL` einsetzen. Trainingsdaten und Modelle sind bereits in der `.gitignore`.

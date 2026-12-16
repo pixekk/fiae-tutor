@@ -1,10 +1,12 @@
 import type {
   ChatRequest,
+  ExamGrade,
+  ExamRequest,
+  ExamTask,
   FilterOptions,
+  GradeRequest,
   Health,
   IngestStatus,
-  QuizRequest,
-  QuizTask,
   Session,
   SourceDetail,
   StreamEvent,
@@ -92,13 +94,14 @@ async function* streamPost(
 }
 
 export const api = {
-  session: async (): Promise<Session> => (await send('/session')).json(),
+  session: async (signal?: AbortSignal): Promise<Session> =>
+    (await send('/session', { signal })).json(),
   filters: async (): Promise<FilterOptions> => (await send('/filters')).json(),
   health: async (): Promise<Health> => (await send('/health')).json(),
   source: async (id: string): Promise<SourceDetail> => (await send(`/sources/${id}`)).json(),
   chat: (body: ChatRequest, signal: AbortSignal) => streamPost('/chat', body, signal),
-  drawTask: async (body: QuizRequest): Promise<QuizTask> => (await post('/quiz', body)).json(),
-  gradeAnswer: (taskId: string, answer: string, signal: AbortSignal) =>
-    streamPost(`/quiz/${taskId}/grade`, { answer }, signal),
+  nextTask: async (body: ExamRequest): Promise<ExamTask> => (await post('/exam/next', body)).json(),
+  gradeAnswer: async (body: GradeRequest): Promise<ExamGrade> =>
+    (await post('/exam/grade', body)).json(),
   ingestStatus: async (): Promise<IngestStatus> => (await send('/ingest')).json(),
 }

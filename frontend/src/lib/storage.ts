@@ -1,5 +1,5 @@
-export function readStored<T>(key: string, fallback: T): T {
-  const raw = localStorage.getItem(key)
+export function readStored<T>(key: string, fallback: T, storage: Storage = localStorage): T {
+  const raw = storage.getItem(key)
   if (!raw) return fallback
   try {
     return JSON.parse(raw)
@@ -8,6 +8,6 @@ export function readStored<T>(key: string, fallback: T): T {
   }
 }
 
-export function writeStored(key: string, value: unknown): void {
-  localStorage.setItem(key, JSON.stringify(value))
+export function writeStored(key: string, value: unknown, storage: Storage = localStorage): void {
+  storage.setItem(key, JSON.stringify(value))
 }

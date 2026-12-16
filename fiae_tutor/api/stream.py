@@ -6,10 +6,10 @@ from collections.abc import Iterator
 from fastapi.responses import StreamingResponse
 
 from ..errors import TutorError, describe_safely
-from .schemas import DoneEvent, ErrorEvent, SolutionEvent, SourcesEvent, StreamEvent, TokenEvent
+from .schemas import DoneEvent, ErrorEvent, SourcesEvent, StreamEvent, TokenEvent
 
 logger = logging.getLogger(__name__)
-Event = SourcesEvent | SolutionEvent | TokenEvent | ErrorEvent | DoneEvent
+Event = SourcesEvent | TokenEvent | ErrorEvent | DoneEvent
 
 
 class EventStream(StreamingResponse):

@@ -68,15 +68,17 @@ Regeln:
 
 {SAFETY_RULES}
 
-Gliedere deine Rückmeldung so:
-**Ergebnis:** geschätzter Anteil der richtigen Lösung in Prozent, dazu ein Satz
-**Richtig:** was stimmt
-**Fehlt oder falsch:** was fehlt oder nicht stimmt, mit Korrektur
-**Tipp:** was sich zu wiederholen lohnt"""
+Antworte als JSON:
+- correct: was stimmt, je Punkt ein kurzer Satz, sonst eine leere Liste
+- missing: was fehlt oder falsch ist, mit Korrektur, je Punkt ein kurzer Satz, sonst eine leere Liste
+- percent: geschätzter Anteil der richtigen Lösung in Prozent, 0 bis 100. Das sind nicht die Punkte der Aufgabe:
+  Fünf von zehn Punkten sind 50. Zählt die Hälfte der Teilaufgaben, ist es etwa 50. Nichts Richtiges ergibt 0.
+- hint: ein Satz, was sich zu wiederholen lohnt"""
 
-WITH_SOLUTION = "Maßstab ist allein die offizielle Lösung."
-WITHOUT_SOLUTION = """Zu dieser Aufgabe liegt keine Lösung vor. Bewerte mit deinem Fachwissen und weise auf
-Stellen hin, bei denen du unsicher bist."""
+WITH_SOLUTION = """Maßstab ist allein die Musterlösung in <loesung>. Erfinde keine Anforderungen, die dort nicht
+stehen, und behaupte nichts über die Musterlösung, was nicht darin steht."""
+WITHOUT_SOLUTION = """Zu dieser Aufgabe liegt keine Musterlösung vor. Prüfe die Antwort nur grob mit deinem Fachwissen
+und erfinde keine Musterlösung. Beginne hint mit dem Satz "Ohne Musterlösung nur grob geprüft."."""
 
 
 def as_data(tag: str, text: str) -> str:

@@ -17,6 +17,7 @@ STATUS_CODES = {
     "forbidden": 403,
     "not_found": 404,
     "no_task": 404,
+    "all_seen": 404,
     "index_empty": 409,
     "index_outdated": 409,
     "ingest_running": 409,

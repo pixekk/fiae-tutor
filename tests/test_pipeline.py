@@ -260,7 +260,8 @@ def test_quiz_draws_whole_task_and_finds_solution(tutor, material, fake_ollama):
     assert task.solution[0].file.endswith("Loesungen.txt")
     assert tutor.quiz.get(task.id) == task
 
-    "".join(tutor.quiz.grade(task, "Meine Antwort"))
+    fake_ollama.reply = '{"percent": 50, "correct": [], "missing": [], "hint": "Weiter so."}'
+    assert tutor.quiz.grade(task, "Meine Antwort").percent == 50
     prompt = fake_ollama.chats[-1]["messages"][-1]["content"]
     assert "Der Router verbindet Netze" in prompt
     assert "Meine Antwort" in prompt

@@ -84,6 +84,7 @@ def test_session_shows_user_and_filters(client):
         "parts": ["AP2"],
         "years": [2021],
         "berufe": [],
+        "topics": [],
     }
 
 
@@ -126,17 +127,6 @@ def test_ingest_is_admin_only_and_runs_in_background(client, material):
     assert status["run"]["processed"] == 1
     assert status["run"]["error"] is None
     assert "neu.txt" in [file["name"] for file in status["files"]]
-
-
-def test_quiz_round(client, fake_ollama):
-    task = client.post("/api/quiz", json={"topic": "Datenbank Normalform"}).json()
-    assert "Normalform" in task["text"]
-    assert task["has_solution"]
-
-    events = read_events(client.post(f"/api/quiz/{task['id']}/grade", json={"answer": "Zwei Tabellen"}))
-    assert events[0]["type"] == "solution"
-    assert "Fremdschlüssel" in events[0]["text"]
-    assert text_of(events) == fake_ollama.reply
 
 
 def test_rate_limit_counts_per_user(indexed):
@@ -231,8 +221,8 @@ class TestAccessToken:
     def test_header_alone_is_not_enough(self, client):
         for path in ("/api/session", "/api/filters", "/api/ingest", "/api/sources/x"):
             assert client.get(path, headers=ADMIN).status_code == 401
-        for path in ("/api/chat", "/api/quiz/x/grade", "/api/quiz", "/api/ingest"):
-            body = {"question": "x", "answer": "x", "topic": "x"}
+        for path in ("/api/chat", "/api/exam/grade", "/api/exam/next", "/api/ingest"):
+            body = {"question": "x", "answer": "x", "task_id": "x"}
             assert client.post(path, json=body, headers=ADMIN).status_code == 401
 
     def test_invalid_tokens(self, client):

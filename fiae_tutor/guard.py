@@ -31,8 +31,7 @@ def collapse(text: str) -> str:
 
 def protected_fragments() -> list[str]:
     lines = [collapse(line).removeprefix("- ") for line in (ANSWER_SYSTEM + "\n" + GRADE_SYSTEM).splitlines()]
-    # Zeilen mit ** geben die Gliederung der Bewertung vor. Die darf in der Antwort stehen.
-    return [line[:LEAK_LENGTH] for line in lines if len(line) >= LEAK_LENGTH and not line.startswith("**")]
+    return [line[:LEAK_LENGTH] for line in lines if len(line) >= LEAK_LENGTH]
 
 
 PROTECTED = protected_fragments()
@@ -42,6 +41,10 @@ def remove_links(text: str) -> str:
     text = MARKDOWN_LINK.sub(r"\1", text)
     text = LINK_REMAINDER.sub("]", text)
     return BARE_URL.sub(REMOVED, text)
+
+
+def guard_text(text: str) -> str:
+    return REFUSAL if leaks_rules(text) else remove_links(text)
 
 
 def guard_stream(tokens: Iterator[str]) -> Iterator[str]:

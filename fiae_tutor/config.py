@@ -15,7 +15,7 @@ ABOUT_TEXT = """Ich bin ein Lerntool für Auszubildende in den Fachinformatiker-
 auf Basis alter IHK-Prüfungen und Unterrichtsmaterialien und nenne dazu die Quellen.
 
 - **Fragen:** Stell eine Fachfrage und öffne die Quellen, um nachzulesen.
-- **Lernmodus:** Zieh eine Aufgabe zu einem Thema, beantworte sie und lass dich bewerten.
+- **Prüfungsmodus:** Zieh eine Aufgabe, beantworte sie und lass deine Antwort einschätzen.
 - **Filter:** Grenze die Suche nach Beruf, Prüfungsteil oder Jahr ein.
 
 Ich antworte nur aus den Unterlagen und kann mich irren. Prüfe Wichtiges in den Quellen nach."""

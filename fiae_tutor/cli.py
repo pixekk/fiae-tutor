@@ -34,7 +34,9 @@ def build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(required=True, metavar="BEFEHL")
 
     filters = argparse.ArgumentParser(add_help=False)
-    filters.add_argument("--teil", help="nur dieser Prüfungsteil, z. B. AP1, AP2 oder ZP (Zwischenprüfung)")
+    filters.add_argument(
+        "--teil", help="nur dieser Prüfungsteil, z. B. AP1, AP2, WiSo oder ZP (Zwischenprüfung)"
+    )
     filters.add_argument("--jahr", type=int, help="nur dieses Jahr, z. B. 2023")
     filters.add_argument("--beruf", choices=BERUFE, help="nur dieser Beruf (Standard: alle)")
     filters.add_argument("--thema", choices=TOPICS, help="nur Aufgaben mit diesem Themen-Tag")
@@ -48,8 +50,10 @@ def build_parser() -> argparse.ArgumentParser:
     command.add_argument("--context", action="store_true", help="gefundene Textstellen mit anzeigen")
     command.set_defaults(run=run_ask)
 
-    command = commands.add_parser("quiz", parents=[filters], help="Prüfungsfrage zu einem Thema üben")
-    command.add_argument("topic")
+    command = commands.add_parser(
+        "quiz", parents=[filters], help="Prüfungsaufgabe üben (ohne Stichwort: zufällig)"
+    )
+    command.add_argument("topic", nargs="?")
     command.set_defaults(run=run_quiz)
 
     command = commands.add_parser(
@@ -144,9 +148,14 @@ def run_quiz(args: argparse.Namespace, settings: Settings) -> None:
         lines.append(line)
     if not lines:
         raise TutorError("Keine Antwort eingegeben.")
-    basis = task.solution[0].source_label() if task.solution else "keine Lösung in den Unterlagen gefunden"
-    print(f"Bewertung (Grundlage: {basis})\n")
-    print_stream(tutor.quiz.grade(task, "\n".join(lines)))
+    basis = task.solution[0].source_label() if task.solution else "ohne Musterlösung, nur grob geprüft"
+    grade = tutor.quiz.grade(task, "\n".join(lines))
+    print(f"Einschätzung: {grade.percent} % (Grundlage: {basis}, keine offizielle Bewertung)")
+    for title, remarks in (("Richtig", grade.correct), ("Fehlt oder falsch", grade.missing)):
+        if remarks:
+            print(f"\n{title}:")
+            print("\n".join(f"- {remark}" for remark in remarks))
+    print(f"\nTipp: {grade.hint}")
 
 
 def run_chunks(args: argparse.Namespace, settings: Settings) -> None:

@@ -219,15 +219,15 @@
         }
       }
     },
-    "/api/quiz": {
+    "/api/exam/next": {
       "post": {
-        "summary": "Quiz",
-        "operationId": "quiz_api_quiz_post",
+        "summary": "Next Exam Task",
+        "operationId": "next_exam_task_api_exam_next_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/QuizRequest"
+                "$ref": "#/components/schemas/ExamRequest"
               }
             }
           },
@@ -239,7 +239,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/QuizTask"
+                  "$ref": "#/components/schemas/ExamTask"
                 }
               }
             }
@@ -267,62 +267,50 @@
         }
       }
     },
-    "/api/quiz/{task_id}/grade": {
+    "/api/exam/grade": {
       "post": {
-        "summary": "Grade",
-        "operationId": "grade_api_quiz__task_id__grade_post",
-        "parameters": [
-          {
-            "name": "task_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Task Id"
-            }
-          }
-        ],
+        "summary": "Grade Exam Answer",
+        "operationId": "grade_exam_answer_api_exam_grade_post",
         "requestBody": {
-          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/GradeRequest"
               }
             }
-          }
+          },
+          "required": true
         },
         "responses": {
           "200": {
-            "description": "Server-Sent Events, je Zeile ein StreamEvent",
+            "description": "Successful Response",
             "content": {
-              "text/event-stream": {
+              "application/json": {
                 "schema": {
-                  "type": "string",
-                  "$ref": "#/components/schemas/StreamEvent"
+                  "$ref": "#/components/schemas/ExamGrade"
                 }
               }
             }
           },
           "4XX": {
+            "description": "Client Error",
             "content": {
-              "text/event-stream": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 }
               }
-            },
-            "description": "Client Error"
+            }
           },
           "5XX": {
+            "description": "Server Error",
             "content": {
-              "text/event-stream": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 }
               }
-            },
-            "description": "Server Error"
+            }
           }
         }
       }
@@ -558,6 +546,115 @@
         ],
         "title": "ErrorEvent"
       },
+      "ExamGrade": {
+        "properties": {
+          "correct": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Correct"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Missing"
+          },
+          "percent": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Percent"
+          },
+          "hint": {
+            "type": "string",
+            "title": "Hint"
+          },
+          "solution": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Solution"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "correct",
+          "missing",
+          "percent",
+          "hint",
+          "solution"
+        ],
+        "title": "ExamGrade",
+        "description": "Einschätzung des Modells, keine offizielle Bewertung. Ohne solution wurde nur grob geprüft."
+      },
+      "ExamRequest": {
+        "properties": {
+          "keyword": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Keyword",
+            "description": "Leer: zufällige Aufgabe",
+            "default": ""
+          },
+          "seen": {
+            "items": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "type": "array",
+            "maxItems": 500,
+            "title": "Seen",
+            "default": []
+          },
+          "filters": {
+            "$ref": "#/components/schemas/SearchFilters",
+            "default": {}
+          },
+          "allow_without_solution": {
+            "type": "boolean",
+            "title": "Allow Without Solution",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "ExamRequest"
+      },
+      "ExamTask": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "has_solution": {
+            "type": "boolean",
+            "title": "Has Solution"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "text",
+          "source",
+          "has_solution"
+        ],
+        "title": "ExamTask"
+      },
       "FilterOptions": {
         "properties": {
           "parts": {
@@ -587,18 +684,31 @@
             },
             "type": "array",
             "title": "Berufe"
+          },
+          "topics": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Topics"
           }
         },
         "type": "object",
         "required": [
           "parts",
           "years",
-          "berufe"
+          "berufe",
+          "topics"
         ],
         "title": "FilterOptions"
       },
       "GradeRequest": {
         "properties": {
+          "task_id": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Task Id"
+          },
           "answer": {
             "type": "string",
             "maxLength": 10000,
@@ -608,6 +718,7 @@
         },
         "type": "object",
         "required": [
+          "task_id",
           "answer"
         ],
         "title": "GradeRequest"
@@ -782,62 +893,6 @@
         ],
         "title": "IngestStatus"
       },
-      "QuizRequest": {
-        "properties": {
-          "topic": {
-            "type": "string",
-            "maxLength": 300,
-            "minLength": 1,
-            "title": "Topic"
-          },
-          "seen": {
-            "items": {
-              "type": "string",
-              "maxLength": 64
-            },
-            "type": "array",
-            "maxItems": 500,
-            "title": "Seen",
-            "default": []
-          },
-          "filters": {
-            "$ref": "#/components/schemas/SearchFilters",
-            "default": {}
-          }
-        },
-        "type": "object",
-        "required": [
-          "topic"
-        ],
-        "title": "QuizRequest"
-      },
-      "QuizTask": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "title": "Id"
-          },
-          "text": {
-            "type": "string",
-            "title": "Text"
-          },
-          "source": {
-            "$ref": "#/components/schemas/Source"
-          },
-          "has_solution": {
-            "type": "boolean",
-            "title": "Has Solution"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "text",
-          "source",
-          "has_solution"
-        ],
-        "title": "QuizTask"
-      },
       "SearchFilters": {
         "properties": {
           "part": {
@@ -880,6 +935,19 @@
               }
             ],
             "title": "Beruf"
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 30
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic",
+            "description": "Themen-Tag aus dem Ingest"
           }
         },
         "type": "object",
@@ -928,14 +996,8 @@
         ],
         "title": "Session"
       },
-      "SolutionEvent": {
+      "Solution": {
         "properties": {
-          "type": {
-            "type": "string",
-            "const": "solution",
-            "title": "Type",
-            "default": "solution"
-          },
           "text": {
             "type": "string",
             "title": "Text"
@@ -946,11 +1008,10 @@
         },
         "type": "object",
         "required": [
-          "type",
           "text",
           "source"
         ],
-        "title": "SolutionEvent"
+        "title": "Solution"
       },
       "Source": {
         "properties": {
@@ -1142,9 +1203,6 @@
                 "$ref": "#/components/schemas/SourcesEvent"
               },
               {
-                "$ref": "#/components/schemas/SolutionEvent"
-              },
-              {
                 "$ref": "#/components/schemas/TokenEvent"
               },
               {
@@ -1160,7 +1218,6 @@
               "mapping": {
                 "done": "#/components/schemas/DoneEvent",
                 "error": "#/components/schemas/ErrorEvent",
-                "solution": "#/components/schemas/SolutionEvent",
                 "sources": "#/components/schemas/SourcesEvent",
                 "token": "#/components/schemas/TokenEvent"
               }

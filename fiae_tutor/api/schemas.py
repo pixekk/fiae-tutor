@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from ..config import Beruf
 from ..models import Chunk, Filters
 from ..ollama import TokenStats
+from ..quiz import Grade
 
 
 class ApiModel(BaseModel):
@@ -24,9 +25,10 @@ class SearchFilters(ApiModel):
     part: str | None = Field(default=None, max_length=20)
     year: int | None = None
     beruf: Beruf | None = None
+    topic: str | None = Field(default=None, max_length=30, description="Themen-Tag aus dem Ingest")
 
     def to_filters(self) -> Filters:
-        return Filters(part=self.part, year=self.year, beruf=self.beruf)
+        return Filters(part=self.part, year=self.year, beruf=self.beruf, topic=self.topic)
 
 
 class ChatMessage(ApiModel):
@@ -40,13 +42,15 @@ class ChatRequest(ApiModel):
     filters: SearchFilters = SearchFilters()
 
 
-class QuizRequest(ApiModel):
-    topic: str = Field(min_length=1, max_length=300)
+class ExamRequest(ApiModel):
+    keyword: str = Field(default="", max_length=300, description="Leer: zufällige Aufgabe")
     seen: list[Annotated[str, Field(max_length=64)]] = Field(default=[], max_length=500)
     filters: SearchFilters = SearchFilters()
+    allow_without_solution: bool = False
 
 
 class GradeRequest(ApiModel):
+    task_id: str = Field(max_length=64)
     answer: str = Field(min_length=1, max_length=10000)
 
 
@@ -97,22 +101,27 @@ class SourceDetail(Source):
         )
 
 
-class QuizTask(ApiModel):
+class ExamTask(ApiModel):
     id: str
     text: str
     source: Source
     has_solution: bool
 
 
+class Solution(ApiModel):
+    text: str
+    source: Source
+
+
+class ExamGrade(ApiModel, Grade):
+    """Einschätzung des Modells, keine offizielle Bewertung. Ohne solution wurde nur grob geprüft."""
+
+    solution: Solution | None
+
+
 class SourcesEvent(ApiModel):
     type: Literal["sources"] = "sources"
     sources: list[Source]
-
-
-class SolutionEvent(ApiModel):
-    type: Literal["solution"] = "solution"
-    text: str
-    source: Source
 
 
 class TokenEvent(ApiModel):
@@ -144,9 +153,7 @@ class DoneEvent(ApiModel):
 class StreamEvent(ApiModel):
     """Ein Ereignis im SSE-Strom. type sagt, welche Felder folgen."""
 
-    event: Annotated[
-        SourcesEvent | SolutionEvent | TokenEvent | ErrorEvent | DoneEvent, Field(discriminator="type")
-    ]
+    event: Annotated[SourcesEvent | TokenEvent | ErrorEvent | DoneEvent, Field(discriminator="type")]
 
 
 class Session(ApiModel):
@@ -158,6 +165,7 @@ class FilterOptions(ApiModel):
     parts: list[str]
     years: list[int]
     berufe: list[Beruf]
+    topics: list[str]
 
 
 class ServiceHealth(ApiModel):
