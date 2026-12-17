@@ -16,7 +16,16 @@ from .intent import REFUSAL, detect_intent, fixed_reply
 from .models import Chunk, Filters, SearchResult
 from .ollama import Message, Ollama, TokenStats
 from .prompts import NO_ANSWER, answer_messages, rewrite_messages, split_messages
-from .retrieval import Retriever, fuse
+from .retrieval import (
+    EXAMPLE_SLOTS,
+    SOLUTION_SLOTS,
+    Retriever,
+    code_examples,
+    fuse,
+    in_turn,
+    make_room,
+    wants_example,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -96,7 +105,9 @@ class RagPipeline:
             raise TutorError(f"{NO_ANSWER} {tip}", code="no_sources")
 
         stats = TokenStats()
-        tokens = self.ollama.stream(answer_messages(question, sources, history), stats=stats)
+        tokens = self.ollama.stream(
+            answer_messages(question, sources, history, code_examples(question, sources)), stats=stats
+        )
         if not thorough:
             yield Answer(query, sources, add_tip(guard_stream(tokens), tip), stats)
             return
@@ -129,13 +140,7 @@ class RagPipeline:
         vectors = self.retriever.embed_queries([*queries, question])
 
         def search(query: str) -> SearchResult:
-            return self.retriever.search(
-                query,
-                filters,
-                rerank=rerank,
-                vector=vectors.get(query),
-                with_solutions=is_term_question(query),
-            )
+            return self.retriever.search(query, filters, rerank=rerank, vector=vectors.get(query))
 
         results = [search(query) for query in queries]
         if not any(self.is_similar(result) for result in results):
@@ -150,7 +155,16 @@ class RagPipeline:
                 results.append(fallback)
 
         usable = [result for result in results if self.is_similar(result) or result.best_keyword_score]
-        return [hit.chunk for hit in fuse([result.hits for result in usable])[: self.settings.top_k]]
+        sources = [hit.chunk for hit in fuse([result.hits for result in usable])[: self.settings.top_k]]
+        is_example = any(wants_example(text) for text in (question, *queries))
+        searched = []
+        if sources and (is_example or any(is_term_question(query) for query in queries)):
+            searched = in_turn(
+                [self.retriever.search_solutions(query, filters, vectors.get(query)) for query in queries]
+            )
+        examples = searched[:EXAMPLE_SLOTS] if is_example else []
+        solutions = in_turn([[*examples, *self.retriever.linked_solutions(sources), *searched]])
+        return make_room(sources, solutions[:SOLUTION_SLOTS], self.settings.top_k)
 
     def is_similar(self, result: SearchResult) -> bool:
         similarity = result.best_similarity

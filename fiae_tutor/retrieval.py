@@ -1,11 +1,13 @@
 """Schritt 4 der Pipeline: zu einer Frage die passendsten Chunks finden."""
 
 import json
+import re
 import threading
 from collections import defaultdict
 from dataclasses import dataclass, replace
+from itertools import chain, zip_longest
 
-from .bm25 import BM25
+from .bm25 import BM25, tokenize
 from .config import RetrievalMode, Settings
 from .errors import TutorError
 from .metadata import pair_key
@@ -17,7 +19,13 @@ from .store import VectorStore
 
 # Üblicher Wert aus der Literatur. Größer heißt: Spitzenplätze zählen weniger stark.
 RRF_K = 60
-SOLUTION_SLOTS = 2
+SOLUTION_SLOTS = 3
+EXAMPLE_SLOTS = 2
+EXAMPLE_WORD = re.compile(r"\b(?:(?:\w+-?)?beispiel\w*|zeig(?:e|st|t)?)\b", re.IGNORECASE)
+CODE = re.compile(
+    r"(?i:\bselect\b[\s\S]+?\bfrom\b|\bjoin\s+\w+(?:\s+(?:as\s+)?\w+)?\s+on\b|\bcreate\s+table\b|\binsert\s+into\b)"
+    r"|\bENDE (?:WENN|FÜR|SOLANGE)\b|\b(?:public|private|protected|class|def|function) \w+\s*[({<]|```"
+)
 
 EMPTY_INDEX = "Der Index ist leer. Lege Unterlagen in data/ ab und starte: fiae ingest"
 RANKING_SCHEMA = {
@@ -89,7 +97,6 @@ class Retriever:
         mode: RetrievalMode | None = None,
         rerank: bool | None = None,
         vector: list[float] | None = None,
-        with_solutions: bool = False,
     ) -> SearchResult:
         self.refresh()
         filters = filters or Filters()
@@ -108,12 +115,6 @@ class Retriever:
         if rerank and len(hits) > 1:
             hits = self.rerank(query, hits[:candidates])
         hits = hits[:limit]
-
-        if with_solutions and filters.kind is None:
-            solutions_only = replace(filters, kind="loesung")
-            dense_solutions = self.store.search(vector, candidates, solutions_only) if mode != "bm25" else []
-            matching = self.search_keywords(query, candidates, solutions_only) if mode != "dense" else []
-            hits = reserve_slots(hits, combine(dense_solutions, matching, mode), limit)
         return SearchResult(
             hits,
             best_similarity=dense[0].score if dense else None,
@@ -131,6 +132,32 @@ class Retriever:
         index = self.index
         hits = [Hit(index.chunks[position], score) for position, score in index.bm25.search(query)]
         return [hit for hit in hits if filters.matches(hit.chunk)][:limit]
+
+    def search_solutions(
+        self, query: str, filters: Filters | None = None, vector: list[float] | None = None
+    ) -> list[Chunk]:
+        """Sucht getrennt in den Lösungen. Code mit einem Stichwort der Frage kommt zuerst."""
+        self.refresh()
+        filters = filters or Filters()
+        solutions = replace(filters, kind="loesung")
+        mode = self.settings.retrieval_mode
+        term = EXAMPLE_WORD.sub(" ", query)
+        dense = self.store.search(vector, self.settings.candidates, solutions) if vector else []
+        keywords = self.search_keywords(term, self.settings.candidates, solutions) if mode != "dense" else []
+        code = [hit for hit in self.search_keywords(term, len(self.chunks), filters) if is_code(hit.chunk)]
+        chunks = [hit.chunk for hit in code + combine(dense, keywords, mode)]
+        return sorted(chunks, key=lambda chunk: chunk.meta.kind != "loesung")
+
+    def linked_solutions(self, chunks: list[Chunk]) -> list[Chunk]:
+        """Die Lösungen zu den Aufgaben unter den Treffern: gleiche Prüfung, gleiche Aufgabennummer."""
+        solutions = defaultdict(list)
+        for chunk in self.chunks:
+            if chunk.meta.kind == "loesung" and chunk.task is not None:
+                solutions[task_key(chunk)].append(chunk)
+        tasks = dict.fromkeys(
+            task_key(chunk) for chunk in chunks if chunk.meta.kind != "loesung" and chunk.task is not None
+        )
+        return in_turn([solutions[key] for key in tasks if key in solutions])
 
     def find_chunk(self, chunk_id: str) -> Chunk | None:
         self.refresh()
@@ -152,20 +179,55 @@ class Retriever:
         return [hits[index] for index in chosen + rest]
 
 
+def wants_example(question: str) -> bool:
+    return bool(EXAMPLE_WORD.search(question))
+
+
+def code_examples(question: str, sources: list[Chunk]) -> list[int]:
+    """Nummern der Quellen mit Code, der ein Wort der Frage enthält. Leer, wenn kein Beispiel gewünscht ist."""
+    if not wants_example(question):
+        return []
+    words = set(tokenize(EXAMPLE_WORD.sub(" ", question)))
+    return [
+        number
+        for number, chunk in enumerate(sources, start=1)
+        if is_code(chunk) and words & set(tokenize(chunk.text))
+    ]
+
+
+def is_code(chunk: Chunk) -> bool:
+    return bool(CODE.search(chunk.text))
+
+
 def combine(dense: list[Hit], keywords: list[Hit], mode: RetrievalMode) -> list[Hit]:
     if mode == "hybrid":
         return fuse([dense, keywords])
     return dense or keywords
 
 
-def reserve_slots(hits: list[Hit], solutions: list[Hit], limit: int) -> list[Hit]:
-    found = {hit.chunk.id for hit in hits}
-    free_slots = SOLUTION_SLOTS - sum(hit.chunk.meta.kind == "loesung" for hit in hits)
-    tasks = {(pair_key(hit.chunk.file), hit.chunk.task) for hit in hits if hit.chunk.task}
-    missing = [hit for hit in solutions if hit.chunk.id not in found]
-    missing.sort(key=lambda hit: (pair_key(hit.chunk.file), hit.chunk.task) not in tasks)
-    extra = missing[: max(0, free_slots)]
-    return hits[: limit - len(extra)] + extra
+def task_key(chunk: Chunk) -> tuple:
+    return pair_key(chunk.file), chunk.task
+
+
+def in_turn(groups: list[list[Chunk]]) -> list[Chunk]:
+    """Reihum aus jeder Gruppe, jede Textstelle höchstens einmal."""
+    chunks = chain.from_iterable(zip_longest(*groups))
+    return list({chunk.id: chunk for chunk in chunks if chunk}.values())
+
+
+def make_room(sources: list[Chunk], solutions: list[Chunk], limit: int) -> list[Chunk]:
+    """Ersetzt die schwächsten Treffer durch Lösungen. Aufgaben, deren Lösung dabei ist, bleiben stehen."""
+    found = {chunk.id for chunk in sources}
+    extra = [chunk for chunk in solutions if chunk.id not in found]
+    solved = {task_key(chunk) for chunk in solutions}
+    chosen = {chunk.id for chunk in solutions}
+    ranks = range(len(sources))
+    by_need = sorted(
+        ranks,
+        key=lambda rank: (sources[rank].id not in chosen and task_key(sources[rank]) not in solved, rank),
+    )
+    kept = sorted(by_need[: max(0, limit - len(extra))])
+    return [sources[rank] for rank in kept] + extra
 
 
 def fuse(rankings: list[list[Hit]]) -> list[Hit]:

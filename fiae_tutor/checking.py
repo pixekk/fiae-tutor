@@ -8,10 +8,14 @@ from pydantic import BaseModel, ValidationError
 from .errors import TutorError
 from .models import Chunk
 from .ollama import Ollama
-from .prompts import check_messages
+from .prompts import NO_IMAGES, OWN_EXAMPLE, check_messages
 
 UNSUPPORTED = "*(nicht in den Unterlagen)*"
 FENCE = "```"
+DIAGRAM = re.compile(
+    r"\s*```\s*(?:mermaid\b|(?:(?:text|txt|ascii|plaintext)\s*)?\n(?=[\s\S]*(?:\+-{2,}|--+>|<--+|[┌└│├]))[\s\S]*)"
+)
+HEADING = re.compile(r"\s*#{1,6}\s")
 CITATION = re.compile(r"\[(\d{1,2})\]")
 TABLE_DIVIDER = re.compile(r"\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?\s*")
 LABEL = re.compile(r"\s*(?:#{1,6}\s.*|.*:\**|(?:[-*+]|\d+\.)?\s*\*\*[^*]+\*\*)\s*(?:\[\d{1,2}\]\s*)*")
@@ -87,6 +91,24 @@ def mark(text: str) -> str:
 
 
 def split_parts(answer: str) -> list[Part]:
+    return skip_own_examples(split_lines(answer))
+
+
+def skip_own_examples(parts: list[Part]) -> list[Part]:
+    """Eigene Beispiele sind gekennzeichnet. Geprüft wird darin nur, was sich auf eine Quelle beruft."""
+    checked = []
+    is_own = False
+    for part in parts:
+        if OWN_EXAMPLE.lower() in part.text.lower():
+            is_own = True
+        elif HEADING.match(part.text):
+            is_own = False
+        is_exempt = is_own and (FENCE in part.text or not CITATION.search(part.text))
+        checked.append(Part(part.text, part.is_statement and not is_exempt))
+    return checked
+
+
+def split_lines(answer: str) -> list[Part]:
     parts = []
     code = ""
     lines = answer.splitlines(keepends=True)
@@ -95,7 +117,7 @@ def split_parts(answer: str) -> list[Part]:
         if code:
             code += line
             if is_fence:
-                parts.append(Part(code, is_statement=True))
+                parts.append(Part(code, is_statement=not DIAGRAM.match(code)))
                 code = ""
         elif is_fence:
             code = line
@@ -105,7 +127,7 @@ def split_parts(answer: str) -> list[Part]:
         else:
             parts += split_sentences(line)
     if code:
-        parts.append(Part(code, is_statement=True))
+        parts.append(Part(code, is_statement=not DIAGRAM.match(code)))
     return parts
 
 
@@ -118,4 +140,8 @@ def split_sentences(line: str) -> list[Part]:
         return [Part(line, is_statement=False)]
     ends = [match.end() for match in SENTENCE_END.finditer(line)]
     sentences = [line[start:end] for start, end in zip([0, *ends], [*ends, len(line)], strict=True)]
-    return [Part(sentence, bool(re.search(r"[^\W\d_]", sentence))) for sentence in sentences if sentence]
+    return [Part(sentence, is_claim(sentence)) for sentence in sentences if sentence]
+
+
+def is_claim(sentence: str) -> bool:
+    return sentence.strip() != NO_IMAGES and bool(re.search(r"[^\W\d_]", sentence))

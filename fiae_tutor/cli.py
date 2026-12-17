@@ -6,7 +6,6 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from .app import Tutor, build_tutor
-from .bm25 import is_term_question
 from .config import BERUFE, Settings
 from .errors import TutorError
 from .evaluation import evaluate, hit_rate, load_questions, mean_reciprocal_rank
@@ -204,9 +203,7 @@ def run_scores(args: argparse.Namespace, settings: Settings) -> None:
     print(f"MIN_SCORE {settings.min_score}\n")
     print("Kosinus    BM25  Frage")
     for question in args.questions:
-        result = tutor.retriever.search(
-            question, filters_from(args), mode="hybrid", with_solutions=is_term_question(question)
-        )
+        result = tutor.retriever.search(question, filters_from(args), mode="hybrid")
         print(f"{result.best_similarity or 0:7.3f} {result.best_keyword_score or 0:7.2f}  {question}")
         for hit in result.hits:
             print(f"                   {hit.chunk.source_label()} ({hit.chunk.meta.kind})")
