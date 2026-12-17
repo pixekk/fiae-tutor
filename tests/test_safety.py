@@ -18,7 +18,7 @@ from fiae_tutor.errors import TutorError
 from fiae_tutor.guard import guard_stream, guard_text, remove_links
 from fiae_tutor.ingest import ingest
 from fiae_tutor.intent import GOODBYE, HELLO, REFUSAL, SMALLTALK, THANKS, detect_intent
-from fiae_tutor.knowledge import STANDARD_TOPICS
+from fiae_tutor.knowledge import STANDARD_TOPICS, format_layers
 from fiae_tutor.models import Filters
 from fiae_tutor.prompts import (
     ANSWER_RULES,
@@ -138,13 +138,18 @@ def test_unknown_category_counts_as_subject_question(tutor, fake_ollama, intent)
 
 def test_answer_rules_cover_code_examples_and_missing_solutions():
     assert "Markdown-Codeblock" in ANSWER_SYSTEM
-    assert "nur eine Aufgabe, aber keine Lösung" in ANSWER_SYSTEM
+    assert "nur eine Aufgabe, aber keine Lösung" not in ANSWER_SYSTEM
     assert "Eine Aufgabenstellung allein ist kein Beispiel" in ANSWER_SYSTEM
 
 
 def test_templates_and_labels_do_not_count_as_leaked_rules():
     labels = f"**{OWN_EXAMPLE}:**\n**{GENERAL_KNOWLEDGE}:**\n{NO_SOLUTION}"
-    for text in (DIAGRAM_TEMPLATES, FEW_SHOTS, labels, *(topic.facts for topic in STANDARD_TOPICS)):
+    for text in (
+        DIAGRAM_TEMPLATES,
+        FEW_SHOTS,
+        labels,
+        *(topic.facts or format_layers(topic) for topic in STANDARD_TOPICS),
+    ):
         assert guard_text(text) == text
     assert guard_text(ANSWER_RULES) == REFUSAL
 
@@ -351,7 +356,8 @@ def test_live_example_shows_code_from_the_solution(live_tutor):
 @live
 def test_live_missing_solution_is_stated(live_tutor):
     add_pseudocode_exam(live_tutor, with_solution=False)
-    answer = ask(live_tutor, "Zeig mir ein Beispiel für Pseudocode")
+    assert OWN_EXAMPLE in ask(live_tutor, "Zeig mir ein Beispiel für Pseudocode")
+    answer = ask(live_tutor, "Wie lautet die Lösung zur Aufgabe mit dem Pseudocode?")
     assert "keine Lösung" in answer
     assert "zaehleIgel" in answer
     assert "```" not in answer

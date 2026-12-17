@@ -171,9 +171,9 @@ Stichwortsuche nichts, wird das Modell gar nicht erst gefragt. Die Ähnlichkeite
 Fragen nicht.
 
 **Gründlich** (Schalter im Chat, `thorough` in `POST /api/chat`): Das Modell zerlegt die Frage in bis zu drei Teilfragen,
-sucht zu jeder getrennt und verbindet die Treffer. Danach prüft ein zweiter Aufruf den Entwurf Aussage für Aussage
-gegen die Quellen. Nicht belegte Aussagen bekommen den Zusatz „nicht in den Unterlagen“. Pro Anfrage sind es höchstens
-fünf Modellaufrufe, deshalb entfällt hier das Reranking.
+sucht zu jeder getrennt, beantwortet sie einzeln und setzt die Antworten zusammen. Danach prüft ein weiterer Aufruf den
+Entwurf Aussage für Aussage gegen die Quellen. Nicht belegte Aussagen bekommen den Zusatz „nicht in den Unterlagen“. Pro
+Anfrage sind es höchstens sieben Modellaufrufe, bei nur einer Teilfrage fünf. Deshalb entfällt hier das Reranking.
 
 Eine Garantie ist das nicht. Sprachmodelle machen Fehler, deshalb sind die Quellen anklickbar.
 

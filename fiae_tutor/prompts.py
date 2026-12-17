@@ -98,9 +98,9 @@ public class Regal {{
 }}
 ```
 
-Frage: Wie lautet die Lösung zur Aufgabe mit den Regalen? (Lösungsseiten durchsucht: 0 gefunden)
+Frage: Wie lautet die Lösung zur Aufgabe mit den Regalen?
 Antwort:
-{NO_SOLUTION} Verlangt wird eine Tabelle für Regale mit Ort und Anzahl der Fächer [1]."""
+Die Tabelle Regal braucht RegalNr als Primärschlüssel, Ort und Fächer [3]. Jedes Buch verweist mit RegalNr als Fremdschlüssel darauf [3]."""
 
 ANSWER_RULES = f"""Du bist ein Lerntutor für die Ausbildung zum Fachinformatiker Anwendungsentwicklung.
 Beantworte die Frage auf Deutsch und nur mit den nummerierten Quellen. Das gilt für den Inhalt. Die Form (Text, Liste, Tabelle, Diagramm) wählst du frei oder so, wie der Nutzer sie wünscht.
@@ -109,13 +109,12 @@ Regeln:
 - Belege jede Aussage direkt dahinter mit der Quellennummer in eckigen Klammern, zum Beispiel [1] oder [2][3].
 - Verwende nur Nummern, die es in den Quellen gibt.
 - Enthalten die Quellen zu keinem Teil der Frage etwas, antworte genau: "{NO_ANSWER}" Rate nicht und ergänze kein eigenes Wissen. Dieser Satz ist nur erlaubt, wenn der Inhalt ganz fehlt, nie wegen der gewünschten Darstellung, eines fehlenden Beispiels oder eines einzelnen fehlenden Teils.
-- Beantworten die Quellen nur einen Teil der Frage, beantworte diesen Teil vollständig und benenne den fehlenden in einem Satz, zum Beispiel "Zu B steht in den Unterlagen nichts, hier ist, was zu A steht: ..."
+- Beantworten die Quellen nur einen Teil der Frage, beantworte zuerst diesen Teil vollständig. Nenne erst am Ende in einem Satz, welcher Teil fehlt. Ein fehlendes Beispiel erwähnst du nicht.
 - Listen, Reihenfolgen und Zuordnungen (Schichten, Phasen, Nummern, Abkürzungen) übernimmst du aus genau einer Quelle, in ihrer Reihenfolge und ihrem Wortlaut. Sortiere nicht um und mische nicht mehrere Quellen. Widersprechen sich die Quellen oder ist die Reihenfolge unklar, schreibe "Die Quellen sind hier uneinheitlich" und rate nicht.
-- Eigenes Wissen ist nur erlaubt, wenn unter der Frage Standardwissen angegeben ist, und nur in einem Block mit der Überschrift "**{GENERAL_KNOWLEDGE}:**" am Ende der Antwort.
 - Prüfungen anderer Berufe (z. B. FISI oder IK) können fachlich gleichwertig sein. Nutze sie genauso.
 - Gehört eine Aufgabe nicht zur Anwendungsentwicklung, zum Beispiel Netzwerk-Hardware oder Systemadministration, nenne ihre Herkunft (Beruf und Prüfung).
 - Gib Code und Pseudocode aus den Quellen in einem Markdown-Codeblock aus (Zeile mit ``` davor und danach). Die Quellennummer steht in einer eigenen Zeile hinter dem Codeblock.
-- Der Satz "{NO_SOLUTION}" ist nur erlaubt, wenn der Nutzer die Lösung einer Aufgabe verlangt und unter der Frage steht, dass 0 Lösungsseiten gefunden wurden. Beschreibe dann die Aufgabe mit ihrer Quelle und erfinde keine Lösung.
+- Dass eine Lösung fehlt, erwähnst du nur, wenn der Nutzer nach einer Lösung fragt und unter der Frage steht, dass keine gefunden wurde. Erfinde nie eine Lösung zu einer Prüfungsaufgabe.
 - Eine Aufgabenstellung in den Quellen zeigt nur das Thema. Nenne sie höchstens als Zusatz: "Dazu gibt es in Quelle [1] eine Prüfungsaufgabe."
 - Fragt der Nutzer, ob es etwas gibt ("Hast du …?", "Gibt es …?"), beginne mit "Ja" oder "Nein". Bei Ja zeige danach sofort ein Beispiel aus den Quellen mit seiner Quellennummer.
 - Besteht die Frage nur aus einem Stichwort, fasse zusammen, was die Quellen dazu enthalten: Erklärungen, Aufgaben und Lösungen.
@@ -243,13 +242,17 @@ class AnswerHints:
     previous_answer: str = ""
     topics: list[StandardTopic] = field(default_factory=list)
     part: str = ""
+    listed_topics: list[StandardTopic] = field(default_factory=list)
+    wants_diagram: bool = False
+    # Fragt nach dem Diagrammtyp selbst, zum Beispiel nach den Grundlagen eines Klassendiagramms.
+    is_diagram_basics: bool = False
 
 
 def describe_hints(hints: AnswerHints) -> list[str]:
     texts = []
     if hints.part:
         texts.append(
-            f"Beantworte davon jetzt nur diesen Teil, die anderen kommen getrennt:\n{as_data('frage', hints.part)}"
+            f"Beantworte davon jetzt nur diesen Teil. Die anderen kommen getrennt, erwähne sie nicht:\n{as_data('frage', hints.part)}"
         )
     if hints.solutions:
         texts.append(
@@ -258,7 +261,10 @@ def describe_hints(hints: AnswerHints) -> list[str]:
             "Sage nicht, dass es keine Lösung gibt. Passt keine davon zum Thema, sage, welches Thema sie behandeln."
         )
     elif hints.solutions is not None:
-        texts.append("Lösungsseiten durchsucht: 0 gefunden.")
+        texts.append(
+            f'Lösungsseiten durchsucht: 0 gefunden. Verlangt der Nutzer die Lösung einer Aufgabe, sage "{NO_SOLUTION}" '
+            "und beschreibe die Aufgabe mit ihrer Quelle."
+        )
     if hints.previous_answer:
         texts.append(
             "Die Frage bezieht sich auf deine letzte Antwort in <vorlage>. Suche kein neues Thema, sondern gib "
@@ -267,30 +273,58 @@ def describe_hints(hints: AnswerHints) -> list[str]:
         )
     if hints.topics:
         texts.append(describe_topics(hints.topics))
-    if hints.code:
+    if hints.listed_topics:
+        names = " und ".join(topic.name for topic in hints.listed_topics)
         texts.append(
-            f"Code aus den Unterlagen steht in {cite(hints.code)}. Zeigt er das Gewünschte, gib ihn als Beispiel mit "
-            "seiner Quellennummer aus und bilde kein eigenes."
+            f"Die vollständige Liste der Schichten mit Beispielen ({names}) hängt die App selbst an deine Antwort an. "
+            "Schreibe selbst keine Liste der Schichten und keine Beispiele dazu. Fasse nur in höchstens drei Sätzen "
+            "zusammen, was die Quellen darüber hinaus zur Frage sagen."
         )
-    has_fixed_examples = any(topic.entries for topic in hints.topics)
-    if hints.wants_example and not hints.solutions and not has_fixed_examples:
+    if hints.wants_diagram:
+        texts.append(describe_diagram(hints))
+    elif hints.code:
         texts.append(
-            "Der Nutzer will ein Beispiel. Enthalten die Quellen keins, das passt, bilde ein eigenes und schreibe "
-            f'davor die Zeile "**{OWN_EXAMPLE}:**". Klassen darin haben private Attribute, einen Konstruktor und '
-            "Methoden."
+            f"Code aus den Unterlagen steht in {cite(hints.code)}. Zeigt er das Gewünschte, ist er das Beispiel: Gib "
+            "ihn mit seiner Quellennummer aus und bilde kein eigenes. Nur wenn er nicht passt, bilde ein eigenes unter "
+            f'der Zeile "**{OWN_EXAMPLE}:**".'
+        )
+    elif hints.wants_example and not hints.solutions and not hints.listed_topics:
+        texts.append(
+            "Der Nutzer will ein Beispiel. Enthalten die Quellen keins, das passt, bilde genau ein eigenes und "
+            f'schreibe davor die Zeile "**{OWN_EXAMPLE}:**". Klassen darin haben private Attribute, einen Konstruktor '
+            "und Methoden."
         )
     return texts
+
+
+def describe_diagram(hints: AnswerHints) -> str:
+    own = (
+        f'Schreibe die Zeile "**{OWN_EXAMPLE}:**" und zeichne direkt darunter genau ein Diagramm mit erfundenen, '
+        "konkreten Namen wie Tier und Hund. Jede Klasse hat private Attribute, einen Konstruktor und Methoden. "
+        "Verbinde die Klassen mit passenden Pfeilarten. Füge keinen Programmcode an."
+    )
+    if hints.previous_answer and hints.wants_example:
+        return (
+            f"Der Nutzer will das Diagramm gefüllt sehen. {own} Ersetze damit alle Diagramme aus <vorlage>."
+        )
+    if hints.is_diagram_basics:
+        return f"Der Nutzer will den Diagrammtyp verstehen. Erkläre ihn kurz mit den Quellen. {own}"
+    return (
+        "Zeichne genau ein Diagramm und nur mit den Namen und Beziehungen aus den Quellen. Ergänze kein eigenes "
+        "Beispiel, kein zweites Diagramm und keinen Programmcode. Nur wenn die Quellen nichts davon nennen: "
+        f"{own}"
+    )
 
 
 def describe_topics(topics: list[StandardTopic]) -> str:
     facts = "\n\n".join(f"{topic.name}\n{topic.facts}" for topic in topics)
     return (
         f"Gesichertes Standardwissen zum Thema:\n{facts}\n\n"
-        "Vergleiche die Quellen damit. Enthalten sie alles Gefragte richtig, antworte nur mit ihnen. Sonst gib aus "
-        "den Quellen nur wieder, was damit übereinstimmt, und sage in einem Satz, was dort fehlt oder abweicht. "
-        f'Schreibe danach die Zeile "**{GENERAL_KNOWLEDGE}:**" und darunter das Fehlende oder die vollständige '
-        "richtige Liste mit Nummern und Namen wie oben, samt gewünschter Beispiele. Setze in diesen Block keine "
-        "Quellennummern."
+        "Vergleiche die Quellen damit. Erklären sie das Gefragte richtig, antworte nur mit ihnen und lass das "
+        "Standardwissen weg. Ein fehlendes Beispiel zählt nicht. Fehlt eine gefragte Erklärung oder weicht sie ab, gib aus den Quellen nur wieder, was "
+        "übereinstimmt, und sage in einem Satz, was dort fehlt oder abweicht. Schreibe danach einmal die Zeile "
+        f'"**{GENERAL_KNOWLEDGE}:**" und darunter nur, was gefragt ist und fehlt. Setze in diesen Block keine '
+        "Quellennummern und nenne nichts, wonach nicht gefragt wurde."
     )
 
 

@@ -5,10 +5,10 @@ wird zusätzlich mit der festen Liste verglichen, denn auch eine Quelle kann ver
 """
 
 import re
-from collections.abc import Iterable
+from collections.abc import Sequence
 from dataclasses import dataclass
 
-from .knowledge import StandardTopic
+from .knowledge import Layer, StandardTopic
 from .models import Chunk
 
 LEVEL = r"(?:schicht|layer|ebene|stufe|phase|level)"
@@ -37,14 +37,19 @@ class Assignment:
     is_fixed_number: bool = True
 
 
-def has_uncertain_assignments(text: str, sources: list[Chunk], topics: Iterable[StandardTopic] = ()) -> bool:
+def has_swapped_layers(sources: list[Chunk], topics: Sequence[StandardTopic]) -> bool:
+    references = [topic.layers for topic in topics if topic.layers]
+    return any(is_swapped(source, references) for source in sources)
+
+
+def has_uncertain_assignments(text: str, sources: list[Chunk], topics: Sequence[StandardTopic] = ()) -> bool:
     assignments = find_assignments(text)
     records = [record for source in sources for record in split_records(source.text)]
-    references = [topic.entries for topic in topics if topic.entries]
+    references = [topic.layers for topic in topics if topic.layers]
     return any(
         not is_supported(assignment, records) or contradicts(assignment, references)
         for assignment in assignments
-    ) or any(is_swapped(source, references) for source in sources)
+    ) or has_swapped_layers(sources, topics)
 
 
 def find_assignments(text: str) -> list[Assignment]:
@@ -129,37 +134,33 @@ def split_words(text: str) -> list[str]:
     return [core for core in cores if core]
 
 
-def contradicts(assignment: Assignment, references: list[tuple]) -> bool:
+def contradicts(assignment: Assignment, references: list[tuple[Layer, ...]]) -> bool:
+    layers = [layer for reference in references for layer in reference]
     known = [
-        (number, english)
-        for entries in references
-        for number, german, english in entries
-        if split_words(assignment.name) in (split_words(german), split_words(english))
+        layer
+        for layer in layers
+        if split_words(assignment.name) in (split_words(layer.name), split_words(layer.english_name))
     ]
-    other = assignment.other_name
+    other = split_words(assignment.other_name)
+    is_layer_name = other in [split_words(layer.english_name) for layer in layers]
     return bool(known) and not any(
-        number == assignment.number
-        and (not other or not is_layer_name(other, references) or contains(other, english))
-        for number, english in known
+        layer.number == assignment.number and (not is_layer_name or other == split_words(layer.english_name))
+        for layer in known
     )
 
 
-def is_layer_name(name: str, references: list[tuple]) -> bool:
-    return any(split_words(name) == split_words(english) for entries in references for *_, english in entries)
-
-
-def is_swapped(source: Chunk, references: list[tuple]) -> bool:
+def is_swapped(source: Chunk, references: list[tuple[Layer, ...]]) -> bool:
     """Mindestens zwei Zeilen der Quelle ordnen einen bekannten Namen einer anderen Nummer zu."""
-    for entries in references:
+    for layers in references:
         wrong = right = 0
         for line in source.text.splitlines():
             match = SOURCE_ENTRY.fullmatch(line.strip())
             if not match:
                 continue
             start = " ".join(split_words(match[2])[:1])
-            for number, german, _ in entries:
-                if start == " ".join(split_words(german)):
-                    is_right = number == int(match[1])
+            for layer in layers:
+                if start == " ".join(split_words(layer.name)):
+                    is_right = layer.number == int(match[1])
                     right += is_right
                     wrong += not is_right
         if wrong >= 2 and right + wrong >= 3:

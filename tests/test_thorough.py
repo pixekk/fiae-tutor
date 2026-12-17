@@ -94,6 +94,23 @@ def test_unusable_subquestions_fall_back_to_the_question(indexed, fake_ollama, s
     assert indexed.rag.split_question(QUESTION) == [QUESTION]
 
 
+@pytest.mark.parametrize(
+    ("subquestions", "expected"),
+    [
+        (["Was ist ein Router?", "Was ist ein Beispiel für einen Router?"], ["Was ist ein Router?"]),
+        (["Was ist Igel?", "Wie sieht Pseudocode zu Igel aus?"], ["Wie sieht Pseudocode zu Igel aus?"]),
+        (
+            ["Was ist A?", "Was ist B?", "Wann A und wann B?"],
+            ["Was ist A?", "Was ist B?", "Wann A und wann B?"],
+        ),
+        (["Was ist LEFT JOIN?", "Was ist INNER JOIN?"], ["Was ist LEFT JOIN?", "Was ist INNER JOIN?"]),
+    ],
+)
+def test_repeated_topics_are_one_question(indexed, fake_ollama, subquestions, expected):
+    fake_ollama.subquestions = subquestions
+    assert indexed.rag.split_question(QUESTION) == expected
+
+
 def test_missing_answer_is_not_checked(indexed, fake_ollama):
     fake_ollama.part_replies = {}
     fake_ollama.reply = NO_ANSWER

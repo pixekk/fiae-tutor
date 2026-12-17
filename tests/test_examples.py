@@ -191,7 +191,7 @@ def test_follow_up_changes_the_last_answer(tutor, fake_ollama):
     prompt = fake_ollama.chats[-1]["messages"][-1]
     material = prompt["content"].split("<vorlage>")[1].split("</vorlage>")[0]
     assert "class Igel" in material and "werte[1]" in material and "[4]" not in material
-    assert "Der Nutzer will ein Beispiel" in prompt["content"]
+    assert "Der Nutzer will das Diagramm gefüllt sehen" in prompt["content"]
 
     fake_ollama.topic = "Kuchenrezept"
     tutor.settings.min_score = 0.9
@@ -257,7 +257,8 @@ def test_half_of_the_sources_are_solutions(tutor, settings):
 def test_model_learns_that_no_solution_was_found(tutor, fake_ollama):
     add_files(tutor, many_tasks("Pseudocode"))
     prompt = last_prompt(tutor, fake_ollama, "Wie ist die Lösung zum Pseudocode?")
-    assert "Lösungsseiten durchsucht: 0 gefunden" in prompt
+    assert "Lösungsseiten durchsucht: 0 gefunden" in prompt and NO_SOLUTION in prompt
+    assert NO_SOLUTION not in last_prompt(tutor, fake_ollama, "Zeige Pseudocode zum Zählen")
 
 
 @pytest.mark.parametrize(
@@ -367,9 +368,9 @@ def test_live_class_diagram_basics_and_demo_data(live_tutor, thorough):
     add_files(live_tutor, {"uml.md": UML_NOTES, "java.md": JAVA_NOTES})
     question = "Zeige die Grundlagen eines Klassendiagramms als Diagramm"
     answer = ask(live_tutor, question, thorough)
-    assert "classDiagram" in answer
+    assert answer.count("classDiagram") == 1 and OWN_EXAMPLE in answer
     assert not re.search(
-        r"class (?:Klasse|Beziehung|Assoziation|Vererbung|Komposition|Attribut|Methode)\b", answer
+        r"class (?:Klasse\w?|Beziehung|Assoziation|Vererbung|Komposition|Attribut|Methode)\b", answer
     )
 
     history = [{"role": "user", "content": question}, {"role": "assistant", "content": answer}]

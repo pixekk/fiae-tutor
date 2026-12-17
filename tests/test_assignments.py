@@ -7,12 +7,11 @@ from conftest import add_files, ask, live
 
 from fiae_tutor.assignments import Assignment, find_assignments, has_uncertain_assignments
 from fiae_tutor.checking import check_answer
-from fiae_tutor.knowledge import NORMAL_FORMS, OSI, find_topics
+from fiae_tutor.knowledge import NORMAL_FORMS, OSI, find_topics, format_layers
 from fiae_tutor.models import Chunk, DocumentMeta
-from fiae_tutor.prompts import GENERAL_KNOWLEDGE, MISSING_PART, NO_ANSWER, OWN_EXAMPLE
+from fiae_tutor.prompts import GENERAL_KNOWLEDGE, MISSING_PART, NO_ANSWER
 
-LAYERS = {number: (german, english) for number, german, english in OSI.entries}
-OSI_TABLE = "\n".join(f"{number} {german} {english} Layer" for number, german, english in OSI.entries)
+OSI_TABLE = "\n".join(f"{layer.number} {layer.name} {layer.english_name}" for layer in OSI.layers)
 SWAPPED_TABLE = OSI_TABLE.replace("6 Darstellungsschicht Presentation", "6 Sitzungsschicht Session").replace(
     "5 Sitzungsschicht Session", "5 Darstellungsschicht Presentation"
 )
@@ -71,9 +70,7 @@ def test_sentences_are_no_assignments(line):
     ],
 )
 def test_number_and_names_from_one_source_are_certain(text):
-    answer = "\n".join(
-        f"- **Schicht {number}: {german} ({english} Layer)**" for number, german, english in OSI.entries
-    )
+    answer = format_layers(OSI)
     assert not is_uncertain(answer, text, topics=[OSI])
 
 
@@ -100,8 +97,22 @@ def test_swapped_table_makes_the_whole_answer_uncertain(tutor, fake_ollama):
     add_files(tutor, {"netz.md": f"# OSI-Modell\n\n{SWAPPED_TABLE}\n"})
     fake_ollama.reply = "- **Schicht 6: Sitzungsschicht (Session Layer)** [1]"
     *_, answer = tutor.rag.run(OSI_QUESTION, thorough=True)
-    "".join(answer.tokens)
+    text = "".join(answer.tokens)
     assert answer.check.is_uncertain
+    assert "Die Quellen sind hier uneinheitlich" in text and text.endswith(format_layers(OSI))
+
+
+@pytest.mark.parametrize("thorough", [False, True])
+def test_own_lists_of_the_model_are_replaced(tutor, fake_ollama, thorough):
+    add_files(tutor, {"netz.md": f"# OSI-Modell\n\n{OSI_TABLE}\n"})
+    names = "Sitzungsschicht, Transportschicht und Anwendungsschicht"
+    fake_ollama.reply = (
+        f"Es hat 7 Schichten [1]. Das sind {names} [1].\n\n**{GENERAL_KNOWLEDGE}:**\n1. {names}"
+    )
+    *_, answer = tutor.rag.run(OSI_QUESTION, thorough=thorough)
+    text = "".join(answer.tokens)
+    assert text.startswith(f"Es hat 7 Schichten [1].\n\n**{GENERAL_KNOWLEDGE}:**")
+    assert names not in text
 
 
 def test_general_knowledge_is_not_checked(tutor):
@@ -111,9 +122,19 @@ def test_general_knowledge_is_not_checked(tutor):
 
 
 def test_only_standard_topics_allow_general_knowledge(tutor, fake_ollama):
-    add_files(tutor, {"netz.md": f"# OSI-Modell\n\n{OSI_TABLE}\n", "igel.md": "# Igel\n\nIgel mögen Laub.\n"})
-    "".join(tutor.rag.ask(OSI_QUESTION).tokens)
-    assert OSI.facts in fake_ollama.chats[-1]["messages"][-1]["content"]
+    add_files(
+        tutor,
+        {
+            "netz.md": f"# OSI-Modell\n\n{OSI_TABLE}\n",
+            "skript.md": NORMAL_FORM_NOTES,
+            "igel.md": "# Igel\n\nIgel mögen Laub.\n",
+        },
+    )
+    text = "".join(tutor.rag.ask(OSI_QUESTION).tokens)
+    assert text.endswith(format_layers(OSI)) and f"**{GENERAL_KNOWLEDGE}:**" in text
+    assert "uneinheitlich" not in text
+    "".join(tutor.rag.ask("Wie funktioniert die Normalisierung?").tokens)
+    assert NORMAL_FORMS.facts in fake_ollama.chats[-1]["messages"][-1]["content"]
     "".join(tutor.rag.ask("Was mögen Igel?").tokens)
     assert "Gesichertes Standardwissen" not in fake_ollama.chats[-1]["messages"][-1]["content"]
     assert find_topics(COMPARISON) == [NORMAL_FORMS]
@@ -140,10 +161,10 @@ def test_live_osi_layers_are_right(live_tutor, table, thorough):
     *_, answer = live_tutor.rag.run(OSI_QUESTION, thorough=thorough)
     text = "".join(answer.tokens)
     print(text, answer.check)
-    complete = text.split(GENERAL_KNOWLEDGE)[-1] if table != OSI_TABLE else text
-    names = re.findall("|".join(german for german, _ in LAYERS.values()), complete)
-    assert list(dict.fromkeys(names)) == [LAYERS[number][0] for number in range(7, 0, -1)]
-    assert GENERAL_KNOWLEDGE in text or OWN_EXAMPLE in text
+    sources_part, _, known = text.partition(GENERAL_KNOWLEDGE)
+    names = re.findall("|".join(layer.name for layer in OSI.layers), known)
+    assert names == [layer.name for layer in OSI.layers]
+    assert len(sources_part.split()) < 120
     if thorough:
         assert answer.check.is_uncertain is (table == SWAPPED_TABLE)
 
