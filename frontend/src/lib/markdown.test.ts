@@ -29,6 +29,11 @@ describe('renderMarkdown', () => {
     expect(html).toContain('hljs-keyword')
   })
 
+  it('gibt jedem Codeblock einen Knopf zum Kopieren', () => {
+    const html = renderMarkdown('```\neins\n```\n\n`zwei`\n\n```sql\nSELECT 1;\n```')
+    expect(html.match(/data-copy/g)).toHaveLength(2)
+  })
+
   it('hebt Code hervor', () => {
     expect(renderMarkdown('```sql\nSELECT 1;\n```')).toContain('hljs-keyword')
   })

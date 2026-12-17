@@ -53,6 +53,12 @@ markdown.renderer.rules.citation = (tokens, index) => {
   return `<button type="button" class="citation" data-source="${number}" aria-label="Quelle ${number} anzeigen">${number}</button>`
 }
 
+for (const name of ['fence', 'code_block'] as const) {
+  const render = markdown.renderer.rules[name]!
+  markdown.renderer.rules[name] = (...args) =>
+    `<div class="code-block"><button type="button" class="copy-button" data-copy>Kopieren</button>${render(...args)}</div>`
+}
+
 // Das Modell schreibt Quellen oft direkt hinter das Ende eines Codeblocks. Markdown erkennt das Ende
 // dann nicht und zeigt den Rest der Antwort als Code an.
 const CITATION_AFTER_FENCE = /^([ \t]*)(```|~~~)[ \t]*((?:\[\d{1,2}\][ \t.,]*)+)$/gm

@@ -16,15 +16,16 @@ const LOGOUT_URL = '/cdn-cgi/access/logout'
 <template>
   <header class="border-line bg-bg/85 sticky top-0 z-10 border-b backdrop-blur-md">
     <div
-      class="mx-auto flex w-full max-w-[72rem] flex-wrap items-center gap-x-8 px-[1.125rem] pt-2 sm:py-2.5 lg:min-h-16 lg:px-12"
+      class="mx-auto flex w-full max-w-[72rem] flex-wrap items-center gap-x-8 px-[1.125rem] pt-2 lg:min-h-16 lg:px-12 lg:py-2.5"
     >
       <p class="font-mono font-bold">fiae.tutor</p>
       <nav
-        class="order-last -ml-3 flex w-full sm:order-none sm:w-auto"
+        class="order-last -mx-3 flex w-[calc(100%+1.5rem)] overflow-x-auto lg:order-none lg:w-auto"
         aria-label="Hauptnavigation"
       >
         <RouterLink class="tab" to="/">Fragen</RouterLink>
         <RouterLink class="tab" to="/pruefungsmodus">Prüfungsmodus</RouterLink>
+        <RouterLink class="tab" to="/lernkarten">Lernkarten</RouterLink>
         <RouterLink v-if="store.session.is_admin" class="tab" to="/dokumente">Dokumente</RouterLink>
       </nav>
       <div class="ml-auto flex min-w-0 items-center gap-2 lg:absolute lg:top-2.5 lg:right-5">

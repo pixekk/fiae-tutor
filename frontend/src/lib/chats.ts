@@ -50,7 +50,16 @@ export function storeChat(userKey: string, chat: Chat): void {
   if (!turns.length) return
   const others = loadChats(userKey).filter(({ id }) => id !== chat.id)
   const newestFirst = [{ ...chat, turns }, ...others].sort((a, b) => b.updatedAt - a.updatedAt)
-  writeStored(userStorageKey('chats', userKey), newestFirst.slice(0, MAX_CHATS))
+  writeWithinQuota(userStorageKey('chats', userKey), newestFirst.slice(0, MAX_CHATS))
+}
+
+function writeWithinQuota(key: string, chats: Chat[]): void {
+  try {
+    writeStored(key, chats)
+  } catch (error) {
+    if (chats.length <= 1) throw error
+    writeWithinQuota(key, chats.slice(0, -1))
+  }
 }
 
 export function deleteStoredChat(userKey: string, chatId: string): void {

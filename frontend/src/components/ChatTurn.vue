@@ -1,21 +1,29 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
+import { copyCode } from '@/lib/copyCode'
 import { renderMarkdown } from '@/lib/markdown'
 import { isSourcesPanelOpen } from '@/lib/sourcesPanel'
 import { formatStats } from '@/lib/stats'
 import type { Turn } from '@/lib/chats'
+import { useFlashcardStore } from '@/stores/flashcards'
 import SourceChip from './SourceChip.vue'
 import ThoroughSteps from './ThoroughSteps.vue'
 
 const props = defineProps<{ turn: Turn; isActive: boolean; isSelected: boolean }>()
 const emit = defineEmits<{ retry: []; select: [] }>()
 
+const flashcards = useFlashcardStore()
 const openSources = ref<Record<string, boolean>>({})
 const sourceList = useTemplateRef<HTMLElement>('sourceList')
 const cited = computed(
   () => new Set([...props.turn.answer.matchAll(/\[(\d{1,2})\]/g)].map((match) => Number(match[1]))),
 )
 const html = computed(() => renderMarkdown(props.turn.answer, props.turn.sources.length))
+
+function handleClick(event: MouseEvent): void {
+  void copyCode(event)
+  void showCitation(event)
+}
 
 function showSources(): void {
   isSourcesPanelOpen.value = true
@@ -51,7 +59,7 @@ async function showCitation(event: MouseEvent): Promise<void> {
         {{ turn.sources.length ? 'Schreibt die Antwort' : 'Sucht in den Unterlagen' }}
       </p>
       <!-- eslint-disable-next-line vue/no-v-html -->
-      <div v-if="turn.answer" class="prose" @click="showCitation" v-html="html"></div>
+      <div v-if="turn.answer" class="prose" @click="handleClick" v-html="html"></div>
       <div class="text-muted mt-3 flex flex-wrap items-center gap-x-4 text-xs tabular-nums">
         <p v-if="turn.check?.total">
           Geprüft: {{ turn.check.supported }} von {{ turn.check.total }} Aussagen belegt
@@ -66,6 +74,15 @@ async function showCitation(event: MouseEvent): Promise<void> {
           @click="showSources"
         >
           {{ turn.sources.length === 1 ? '1 Quelle' : `${turn.sources.length} Quellen` }}
+        </button>
+        <button
+          v-if="turn.answer && !isActive"
+          type="button"
+          class="hover:text-accent min-h-8 underline-offset-4 hover:underline disabled:no-underline"
+          :disabled="flashcards.has(turn.id)"
+          @click="flashcards.add(turn)"
+        >
+          {{ flashcards.has(turn.id) ? 'Als Lernkarte gespeichert' : 'Als Lernkarte speichern' }}
         </button>
       </div>
       <div v-if="turn.error" class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2" role="alert">

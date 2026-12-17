@@ -1,6 +1,9 @@
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Turn } from '@/lib/chats'
+import { useFlashcardStore } from '@/stores/flashcards'
+import { createSource } from '@/test/fixtures'
 import ChatTurn from './ChatTurn.vue'
 
 const turn: Turn = { id: 'a', question: 'Frage', answer: '', sources: [], error: null }
@@ -9,7 +12,37 @@ function show(changes: Partial<Turn>, isActive = true) {
   return mount(ChatTurn, { props: { turn: { ...turn, ...changes }, isActive, isSelected: true } })
 }
 
+beforeEach(() => {
+  localStorage.clear()
+  sessionStorage.setItem('session', JSON.stringify({ email: 'anna@example.com', is_admin: false }))
+  setActivePinia(createPinia())
+})
+
 describe('ChatTurn', () => {
+  it('kopiert genau den Codeblock hinter dem Knopf', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    const view = show({ answer: '```\neins\n```\n\n```\nzwei\n```' }, false)
+    await view.findAll('[data-copy]')[1]!.trigger('click')
+    expect(writeText).toHaveBeenCalledExactlyOnceWith('zwei\n')
+    expect(view.findAll('[data-copy]')[1]!.text()).toBe('Kopiert')
+    vi.unstubAllGlobals()
+  })
+
+  it('speichert eine fertige Antwort als Lernkarte', async () => {
+    const button = (view: ReturnType<typeof show>) =>
+      view.findAll('button').find((candidate) => candidate.text().includes('Lernkarte'))
+    expect(button(show({ answer: 'Halb' }, true))).toBeUndefined()
+
+    const sources = [createSource()]
+    const view = show({ answer: 'Antwort', sources }, false)
+    await button(view)!.trigger('click')
+    expect(useFlashcardStore().cards).toEqual([
+      { id: 'a', question: 'Frage', answer: 'Antwort', sources },
+    ])
+    expect(button(view)!.text()).toBe('Als Lernkarte gespeichert')
+  })
+
   it('zeigt im Modus „Gründlich“ den aktuellen Schritt', () => {
     const view = show({ step: 'sources' })
     expect(view.text()).toContain('Teilfragen')

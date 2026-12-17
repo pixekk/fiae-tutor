@@ -57,7 +57,7 @@ onMounted(scrollToEnd)
 <template>
   <main class="page" :class="{ 'is-margin-closed': !isSourcesPanelOpen }">
     <h1 class="sr-only">Fragen an die Unterlagen</h1>
-    <div class="with-margin sticky top-[5.9rem] z-[5] sm:top-[4.1rem] lg:pointer-events-none">
+    <div class="with-margin sticky top-[5.9rem] z-[5] lg:top-[4.1rem] lg:pointer-events-none">
       <ChatList class="lg:pointer-events-auto" />
     </div>
     <div class="flex-1">
