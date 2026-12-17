@@ -161,6 +161,11 @@ class Session(ApiModel):
     is_admin: bool
 
 
+class PresenceCount(ApiModel):
+    online: int
+    busy: int
+
+
 class FilterOptions(ApiModel):
     parts: list[str]
     years: list[int]

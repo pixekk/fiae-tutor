@@ -9,6 +9,7 @@ from ..app import Tutor
 from ..errors import TutorError
 from .auth import Authenticator
 from .jobs import IngestJob
+from .presence import Presence
 from .ratelimit import RateLimiter
 from .routes import router
 
@@ -35,6 +36,7 @@ def create_api(tutor: Tutor, authenticator: Authenticator | None = None) -> Fast
     api.state.tutor = tutor
     api.state.authenticator = authenticator or Authenticator(tutor.settings)
     api.state.rate_limiter = RateLimiter(tutor.settings.rate_limit_per_minute)
+    api.state.presence = Presence()
     api.state.ingest_job = IngestJob(tutor)
     api.include_router(router)
 

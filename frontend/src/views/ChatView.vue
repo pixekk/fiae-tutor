@@ -52,8 +52,7 @@ onMounted(scrollToEnd)
         <div>
           <p class="text-3xl leading-tight font-bold text-balance">Was willst du nachschlagen?</p>
           <p class="text-muted mt-3 max-w-[52ch]">
-            Die Antwort kommt nur aus den Unterlagen. Steht dort nichts dazu, erfährst du das
-            auch.
+            Die Antwort kommt nur aus den Unterlagen. Steht dort nichts dazu, erfährst du das auch.
           </p>
         </div>
         <p

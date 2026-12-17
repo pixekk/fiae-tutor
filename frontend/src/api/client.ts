@@ -7,6 +7,7 @@ import type {
   GradeRequest,
   Health,
   IngestStatus,
+  PresenceCount,
   Session,
   SourceDetail,
   StreamEvent,
@@ -97,6 +98,7 @@ export const api = {
   session: async (signal?: AbortSignal): Promise<Session> =>
     (await send('/session', { signal })).json(),
   filters: async (): Promise<FilterOptions> => (await send('/filters')).json(),
+  presence: async (): Promise<PresenceCount> => (await send('/presence')).json(),
   health: async (): Promise<Health> => (await send('/health')).json(),
   source: async (id: string): Promise<SourceDetail> => (await send(`/sources/${id}`)).json(),
   chat: (body: ChatRequest, signal: AbortSignal) => streamPost('/chat', body, signal),

@@ -219,7 +219,7 @@ class TestAccessToken:
         assert session["is_admin"] is True
 
     def test_header_alone_is_not_enough(self, client):
-        for path in ("/api/session", "/api/filters", "/api/ingest", "/api/sources/x"):
+        for path in ("/api/session", "/api/presence", "/api/filters", "/api/ingest", "/api/sources/x"):
             assert client.get(path, headers=ADMIN).status_code == 401
         for path in ("/api/chat", "/api/exam/grade", "/api/exam/next", "/api/ingest"):
             body = {"question": "x", "answer": "x", "task_id": "x"}

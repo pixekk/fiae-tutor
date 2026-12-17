@@ -18,7 +18,7 @@ class User:
     is_admin: bool
 
     @property
-    def rate_limit_key(self) -> str:
+    def key(self) -> str:
         return self.email or "lokal"
 
 

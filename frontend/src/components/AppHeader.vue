@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { isSourcesPanelOpen } from '@/lib/sourcesPanel'
 import { isDark, toggleTheme } from '@/lib/theme'
 import { useSessionStore } from '@/stores/session'
+import PresenceBadge from './PresenceBadge.vue'
 
 const store = useSessionStore()
 const route = useRoute()
@@ -27,6 +28,7 @@ const LOGOUT_URL = '/cdn-cgi/access/logout'
         <RouterLink v-if="store.session.is_admin" class="tab" to="/dokumente">Dokumente</RouterLink>
       </nav>
       <div class="ml-auto flex min-w-0 items-center gap-2 lg:absolute lg:top-2.5 lg:right-5">
+        <PresenceBadge class="mr-1" />
         <button
           v-if="route.path === '/'"
           type="button"

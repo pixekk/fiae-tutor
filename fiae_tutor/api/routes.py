@@ -11,6 +11,7 @@ from ..errors import TutorError
 from ..models import WISO_PART
 from ..state import IndexState
 from .auth import User
+from .presence import Presence
 from .schemas import (
     ApiError,
     ChatRequest,
@@ -25,6 +26,7 @@ from .schemas import (
     IndexedFile,
     IngestRequest,
     IngestStatus,
+    PresenceCount,
     ServiceHealth,
     Session,
     Solution,
@@ -48,12 +50,17 @@ def get_user(request: Request) -> User:
     return request.app.state.authenticator.identify(request.headers)
 
 
+def get_presence(request: Request) -> Presence:
+    return request.app.state.presence
+
+
+CurrentPresence = Annotated[Presence, Depends(get_presence)]
 CurrentTutor = Annotated[Tutor, Depends(get_tutor)]
 CurrentUser = Annotated[User, Depends(get_user)]
 
 
 def limit_rate(request: Request, user: CurrentUser) -> None:
-    request.app.state.rate_limiter.check(user.rate_limit_key)
+    request.app.state.rate_limiter.check(user.key)
 
 
 def require_admin(user: CurrentUser) -> None:
@@ -87,6 +94,12 @@ def session(user: CurrentUser) -> Session:
     return Session(email=user.email, is_admin=user.is_admin)
 
 
+@router.get("/presence")
+def presence_count(user: CurrentUser, presence: CurrentPresence) -> PresenceCount:
+    presence.heartbeat(user.key)
+    return PresenceCount(online=presence.online(), busy=presence.busy)
+
+
 @router.get("/filters", dependencies=[Depends(get_user)])
 def filter_options(tutor: CurrentTutor) -> FilterOptions:
     """Getrennt von /session, weil das Laden des Index nach Neustart oder Ingest dauern kann."""
@@ -107,7 +120,7 @@ def filter_options(tutor: CurrentTutor) -> FilterOptions:
 @router.post(
     "/chat", response_class=EventStream, responses=STREAM_RESPONSE, dependencies=[Depends(limit_rate)]
 )
-def chat(body: ChatRequest, tutor: CurrentTutor) -> EventStream:
+def chat(body: ChatRequest, tutor: CurrentTutor, presence: CurrentPresence) -> EventStream:
     def events() -> Iterator[Event]:
         history = [message.model_dump() for message in body.history]
         answer = tutor.rag.ask(body.question, history, body.filters.to_filters())
@@ -116,7 +129,8 @@ def chat(body: ChatRequest, tutor: CurrentTutor) -> EventStream:
             yield TokenEvent(text=token)
         yield DoneEvent(stats=ChatStats.from_stats(answer.stats))
 
-    return stream_events(events())
+    presence.start_work()
+    return stream_events(events(), on_close=presence.finish_work)
 
 
 @router.get("/sources/{source_id}", dependencies=[Depends(get_user)])
@@ -128,10 +142,11 @@ def source(source_id: str, tutor: CurrentTutor) -> SourceDetail:
 
 
 @router.post("/exam/next", dependencies=[Depends(limit_rate)])
-def next_exam_task(body: ExamRequest, tutor: CurrentTutor) -> ExamTask:
-    task = tutor.quiz.draw(
-        body.keyword.strip(), body.filters.to_filters(), body.seen, body.allow_without_solution
-    )
+def next_exam_task(body: ExamRequest, tutor: CurrentTutor, presence: CurrentPresence) -> ExamTask:
+    with presence.working():
+        task = tutor.quiz.draw(
+            body.keyword.strip(), body.filters.to_filters(), body.seen, body.allow_without_solution
+        )
     return ExamTask(
         id=task.id,
         text=task.text,
@@ -141,9 +156,10 @@ def next_exam_task(body: ExamRequest, tutor: CurrentTutor) -> ExamTask:
 
 
 @router.post("/exam/grade", dependencies=[Depends(limit_rate)])
-def grade_exam_answer(body: GradeRequest, tutor: CurrentTutor) -> ExamGrade:
+def grade_exam_answer(body: GradeRequest, tutor: CurrentTutor, presence: CurrentPresence) -> ExamGrade:
     task = tutor.quiz.get(body.task_id)
-    grade = tutor.quiz.grade(task, body.answer)
+    with presence.working():
+        grade = tutor.quiz.grade(task, body.answer)
     solution = None
     if task.solution:
         solution = Solution(text=join_chunks(task.solution), source=Source.from_chunk(task.solution[0]))

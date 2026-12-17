@@ -1,9 +1,11 @@
 """Server-Sent Events: ein einfaches Textformat, in dem der Server laufend Ereignisse nachschiebt."""
 
 import logging
-from collections.abc import Iterator
+from collections.abc import Callable, Generator, Iterator
+from contextlib import closing
 
 from fastapi.responses import StreamingResponse
+from starlette.types import Receive, Scope, Send
 
 from ..errors import TutorError, describe_safely
 from .schemas import DoneEvent, ErrorEvent, SourcesEvent, StreamEvent, TokenEvent
@@ -15,13 +17,27 @@ Event = SourcesEvent | TokenEvent | ErrorEvent | DoneEvent
 class EventStream(StreamingResponse):
     media_type = "text/event-stream"
 
+    def __init__(self, chunks: Generator[str], on_close: Callable[[], None], status_code: int = 200):
+        # X-Accel-Buffering und no-cache verhindern, dass ein Proxy die Antwort sammelt statt durchzureichen.
+        super().__init__(
+            chunks, status_code, headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
+        )
+        self.chunks = chunks
+        self.on_close = on_close
 
-def stream_events(events: Iterator[Event]) -> EventStream:
-    # X-Accel-Buffering und no-cache verhindern, dass ein Proxy die Antwort sammelt statt durchzureichen.
-    return EventStream(encode(events), headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            self.chunks.close()
+            self.on_close()
 
 
-def encode(events: Iterator[Event]) -> Iterator[str]:
+def stream_events(events: Generator[Event], on_close: Callable[[], None]) -> EventStream:
+    return EventStream(encode(events), on_close)
+
+
+def encode(events: Generator[Event]) -> Iterator[str]:
     """Wandelt Ereignisse in SSE um. Das letzte Ereignis ist immer DoneEvent oder ErrorEvent.
 
     Der Kommentar am Anfang geht sofort raus. Lädt Ollama erst das Modell, würde Cloudflare die
@@ -30,8 +46,9 @@ def encode(events: Iterator[Event]) -> Iterator[str]:
     """
     yield ": verbunden\n\n"
     try:
-        for event in events:
-            yield to_sse(event)
+        with closing(events):
+            for event in events:
+                yield to_sse(event)
     except TutorError as error:
         yield to_sse(ErrorEvent(code=error.code, message=error.message))
     except Exception as error:  # noqa: BLE001

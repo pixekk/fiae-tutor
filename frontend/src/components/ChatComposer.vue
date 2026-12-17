@@ -4,6 +4,7 @@ import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { formatStats } from '@/lib/stats'
 import { useChatStore } from '@/stores/chat'
 import { useHealthStore } from '@/stores/health'
+import { usePresenceStore } from '@/stores/presence'
 import FilterBar from './FilterBar.vue'
 import HealthNotice from './HealthNotice.vue'
 
@@ -11,7 +12,11 @@ const emit = defineEmits<{ ask: [question: string] }>()
 
 const chat = useChatStore()
 const health = useHealthStore()
+const presence = usePresenceStore()
 const question = ref('')
+const isWaitingForOthers = computed(
+  () => chat.isStreaming && !chat.turns.at(-1)?.answer && presence.isOthersTurn,
+)
 const latestStats = computed(() => {
   const stats = chat.turns.at(-1)?.stats
   return stats ? formatStats(stats) : null
@@ -29,6 +34,7 @@ function submit(): void {
   const text = question.value.trim()
   if (!text || chat.isStreaming || !health.isOnline) return
   question.value = ''
+  void presence.refresh()
   emit('ask', text)
 }
 
@@ -43,6 +49,9 @@ function submitOnEnter(event: KeyboardEvent): void {
 <template>
   <form class="bg-bg pt-3 pb-[max(2rem,env(safe-area-inset-bottom))]" @submit.prevent="submit">
     <HealthNotice />
+    <p v-if="isWaitingForOthers" class="text-muted mb-2.5 text-sm" role="status">
+      Anderer Nutzer wird gerade bedient, deine Antwort kann etwas dauern
+    </p>
     <div class="mb-2.5 flex items-center">
       <FilterBar class="opens-up" />
       <p
