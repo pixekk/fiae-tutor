@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { api, ApiError } from '@/api/client'
 import type { StreamEvent } from '@/api/types'
 import { useChatStore } from './chat'
+import { useSessionStore } from './session'
 
 const filters = { part: null, year: null, beruf: null }
 const source = { id: 'a', file: 'heft.pdf', page: 2, beruf: null, label: 'heft.pdf, S. 2' }
@@ -14,10 +15,20 @@ function reply(...events: StreamEvent[]) {
   })
 }
 
+function signIn(email: string): void {
+  sessionStorage.setItem('session', JSON.stringify({ email, is_admin: false }))
+  setActivePinia(createPinia())
+}
+
+async function askAbout(...questions: string[]): Promise<void> {
+  for (const question of questions) await useChatStore().ask(question, filters)
+}
+
 beforeEach(() => {
   vi.restoreAllMocks()
   localStorage.clear()
-  setActivePinia(createPinia())
+  sessionStorage.clear()
+  signIn('anna@example.com')
   vi.spyOn(api, 'health').mockRejectedValue(new ApiError('network', 'offline'))
 })
 
@@ -93,5 +104,87 @@ describe('chat', () => {
     await chat.retry(chat.turns[0]!.id, filters)
     expect(chat.turns).toHaveLength(1)
     expect(chat.turns[0]).toMatchObject({ answer: 'Jetzt klappt es', error: null })
+  })
+
+  it('speichert nur Text und Quellenverweise', async () => {
+    reply(
+      { type: 'sources', sources: [source] },
+      { type: 'token', text: 'Antwort' },
+      { type: 'done', stats, check: { supported: 1, total: 1 } },
+    )
+    await askAbout('Frage')
+    const [stored] = JSON.parse(localStorage.getItem('chats:anna@example.com')!)
+    expect(Object.keys(stored.turns[0]).sort()).toEqual([
+      'answer',
+      'error',
+      'id',
+      'question',
+      'sources',
+    ])
+  })
+
+  it('legt Chats an, wechselt und löscht sie', async () => {
+    reply({ type: 'token', text: 'Antwort' })
+    const chat = useChatStore()
+    await askAbout('Erster Chat')
+    const first = chat.currentId
+    chat.start()
+    expect(chat.turns).toEqual([])
+    await askAbout('Zweiter Chat')
+    const second = chat.currentId
+    expect(chat.savedChats).toHaveLength(2)
+
+    chat.open(first)
+    expect(chat.turns[0]?.question).toBe('Erster Chat')
+    setActivePinia(createPinia())
+    expect(useChatStore().currentId).toBe(first)
+
+    useChatStore().remove(first)
+    expect(useChatStore().turns).toEqual([])
+    expect(useChatStore().savedChats.map(({ id }) => id)).toEqual([second])
+    setActivePinia(createPinia())
+    expect(useChatStore().savedChats.map(({ id }) => id)).toEqual([second])
+  })
+
+  it('behält höchstens 50 Nachrichten je Chat und 20 Chats', async () => {
+    vi.useFakeTimers()
+    reply({ type: 'token', text: 'Antwort' })
+    for (let number = 1; number <= 22; number++) {
+      vi.advanceTimersByTime(1000)
+      useChatStore().start()
+      await askAbout(`Chat ${number}`)
+    }
+    for (let number = 1; number <= 30; number++) await askAbout(`Frage ${number}`)
+    vi.useRealTimers()
+
+    setActivePinia(createPinia())
+    const chat = useChatStore()
+    expect(chat.savedChats).toHaveLength(20)
+    expect(chat.savedChats.at(-1)?.turns[0]?.question).toBe('Chat 3')
+    expect(chat.turns).toHaveLength(25)
+    expect(chat.turns.at(-1)?.question).toBe('Frage 30')
+  })
+
+  it('trennt die Chats verschiedener Nutzer', async () => {
+    reply({ type: 'token', text: 'Antwort' })
+    localStorage.setItem('chat', '[]')
+    await askAbout('Frage von Anna')
+    expect(localStorage.getItem('chat')).toBeNull()
+
+    useSessionStore().session = { email: 'ben@example.com', is_admin: false }
+    expect(useChatStore().savedChats).toEqual([])
+    await askAbout('Frage von Ben')
+
+    signIn('anna@example.com')
+    expect(useChatStore().turns.map(({ question }) => question)).toEqual(['Frage von Anna'])
+  })
+
+  it('überschreibt keine Chats aus einem zweiten Tab', async () => {
+    reply({ type: 'token', text: 'Antwort' })
+    const otherTab = useChatStore()
+    setActivePinia(createPinia())
+    await askAbout('Dieser Tab')
+    await otherTab.ask('Anderer Tab', filters)
+    expect(JSON.parse(localStorage.getItem('chats:anna@example.com')!)).toHaveLength(2)
   })
 })

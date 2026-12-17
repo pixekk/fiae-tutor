@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import ChatComposer from '@/components/ChatComposer.vue'
+import ChatList from '@/components/ChatList.vue'
 import ChatTurn from '@/components/ChatTurn.vue'
 import { isSourcesPanelOpen } from '@/lib/sourcesPanel'
 import { useChatStore } from '@/stores/chat'
@@ -41,12 +42,24 @@ watch(
   },
 )
 
+watch(
+  () => chat.currentId,
+  async () => {
+    pickedTurnId.value = null
+    await nextTick()
+    scrollToEnd()
+  },
+)
+
 onMounted(scrollToEnd)
 </script>
 
 <template>
   <main class="page" :class="{ 'is-margin-closed': !isSourcesPanelOpen }">
     <h1 class="sr-only">Fragen an die Unterlagen</h1>
+    <div class="with-margin sticky top-[5.9rem] z-[5] sm:top-[4.1rem] lg:pointer-events-none">
+      <ChatList class="lg:pointer-events-auto" />
+    </div>
     <div class="flex-1">
       <div v-if="!chat.turns.length" class="with-margin pt-10 pb-8 lg:pt-16">
         <div>

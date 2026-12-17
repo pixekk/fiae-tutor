@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
-import type { Turn } from '@/stores/chat'
+import type { Turn } from '@/lib/chats'
 import ChatTurn from './ChatTurn.vue'
 
 const turn: Turn = { id: 'a', question: 'Frage', answer: '', sources: [], error: null }

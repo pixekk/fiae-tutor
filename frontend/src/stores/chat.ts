@@ -1,33 +1,67 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { api, toApiError } from '@/api/client'
-import type { AnswerCheck, ChatRequest, ChatStats, SearchFilters, Source, Step } from '@/api/types'
-import { readStored, writeStored } from '@/lib/storage'
+import type { ChatRequest, SearchFilters } from '@/api/types'
+import { createId, deleteStoredChat, loadChats, newChat, storeChat, type Chat } from '@/lib/chats'
+import { readStored, userStorageKey, writeStored } from '@/lib/storage'
 import { useHealthStore } from './health'
+import { useSessionStore } from './session'
 
-const STORAGE_KEY = 'chat'
 const HISTORY_TURNS = 3
-const STORED_TURNS = 50
-
-export interface Turn {
-  id: string
-  question: string
-  answer: string
-  sources: Source[]
-  error: string | null
-  stats?: ChatStats | null
-  thorough?: boolean
-  step?: Step
-  position?: number
-  check?: AnswerCheck | null
-}
+const OUTDATED_STORAGE_KEY = 'chat'
 
 export const useChatStore = defineStore('chat', () => {
-  const turns = ref<Turn[]>(readStored<Turn[]>(STORAGE_KEY, []))
+  const session = useSessionStore()
+  const chats = ref<Chat[]>([newChat()])
+  const currentId = ref(chats.value[0]!.id)
   const activeId = ref<string | null>(null)
   const isThorough = ref(false)
   const isStreaming = computed(() => activeId.value !== null)
+  const current = computed(() => chats.value.find(({ id }) => id === currentId.value)!)
+  const turns = computed(() => current.value.turns)
+  const savedChats = computed(() => chats.value.filter((chat) => chat.turns.length))
   let controller = new AbortController()
+
+  function open(id: string): void {
+    currentId.value = id
+    chats.value = chats.value.filter((chat) => chat.turns.length || chat.id === id)
+    if (session.userKey) {
+      writeStored(userStorageKey('current-chat', session.userKey), id, sessionStorage)
+    }
+  }
+
+  function start(): void {
+    if (!turns.value.length) return
+    const chat = newChat()
+    chats.value.unshift(chat)
+    open(chat.id)
+  }
+
+  function remove(id: string): void {
+    const chat = chats.value.find((candidate) => candidate.id === id)!
+    if (chat.turns.some((turn) => turn.id === activeId.value)) stop()
+    if (session.userKey) deleteStoredChat(session.userKey, id)
+    chats.value = chats.value.filter((candidate) => candidate !== chat)
+    if (id !== currentId.value) return
+    const next = newChat()
+    chats.value.unshift(next)
+    open(next.id)
+  }
+
+  function loadForUser(): void {
+    stop()
+    localStorage.removeItem(OUTDATED_STORAGE_KEY)
+    const stored = session.userKey ? loadChats(session.userKey) : []
+    const lastId = session.userKey
+      ? readStored(userStorageKey('current-chat', session.userKey), stored[0]?.id, sessionStorage)
+      : undefined
+    const hasLast = stored.some(({ id }) => id === lastId)
+    const empty = newChat()
+    chats.value = hasLast ? stored : [empty, ...stored]
+    open(hasLast ? lastId! : empty.id)
+  }
+
+  watch(() => session.userKey, loadForUser, { immediate: true, flush: 'sync' })
 
   function history(): ChatRequest['history'] {
     return turns.value
@@ -39,10 +73,6 @@ export const useChatStore = defineStore('chat', () => {
       ])
   }
 
-  function save(): void {
-    writeStored(STORAGE_KEY, turns.value.slice(-STORED_TURNS))
-  }
-
   async function ask(
     question: string,
     filters: SearchFilters,
@@ -50,9 +80,12 @@ export const useChatStore = defineStore('chat', () => {
   ): Promise<void> {
     if (isStreaming.value) return
     const body = { question, history: history(), filters, thorough }
-    const id = `${Date.now()}-${turns.value.length}`
-    turns.value.push({ id, question, answer: '', sources: [], error: null, thorough })
-    const turn = turns.value.at(-1)!
+    const { userKey } = session
+    const chat = current.value
+    const id = createId()
+    chat.turns.push({ id, question, answer: '', sources: [], error: null, thorough })
+    chat.updatedAt = Date.now()
+    const turn = chat.turns.at(-1)!
     activeId.value = id
     controller = new AbortController()
     const { signal } = controller
@@ -76,26 +109,34 @@ export const useChatStore = defineStore('chat', () => {
         turn.error = 'Abgebrochen.'
       }
     } finally {
-      activeId.value = null
-      save()
+      if (activeId.value === id) activeId.value = null
+      if (userKey && chats.value.includes(chat)) storeChat(userKey, chat)
     }
   }
 
   function retry(id: string, filters: SearchFilters): Promise<void> {
-    const turn = turns.value.find((candidate) => candidate.id === id)!
-    turns.value = turns.value.filter((candidate) => candidate.id !== id)
-    return ask(turn.question, filters, turn.thorough)
+    const index = turns.value.findIndex((candidate) => candidate.id === id)
+    const [turn] = turns.value.splice(index, 1)
+    return ask(turn!.question, filters, turn!.thorough)
   }
 
   function stop(): void {
     controller.abort()
+    activeId.value = null
   }
 
-  function clear(): void {
-    stop()
-    turns.value = []
-    save()
+  return {
+    savedChats,
+    currentId,
+    turns,
+    activeId,
+    isThorough,
+    isStreaming,
+    open,
+    start,
+    remove,
+    ask,
+    retry,
+    stop,
   }
-
-  return { turns, activeId, isThorough, isStreaming, ask, retry, stop, clear }
 })

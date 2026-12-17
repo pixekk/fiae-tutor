@@ -5,6 +5,7 @@ import { formatStats } from '@/lib/stats'
 import { useChatStore } from '@/stores/chat'
 import { useHealthStore } from '@/stores/health'
 import { usePresenceStore } from '@/stores/presence'
+import { useSessionStore } from '@/stores/session'
 import FilterBar from './FilterBar.vue'
 import HealthNotice from './HealthNotice.vue'
 
@@ -13,6 +14,8 @@ const emit = defineEmits<{ ask: [question: string] }>()
 const chat = useChatStore()
 const health = useHealthStore()
 const presence = usePresenceStore()
+const session = useSessionStore()
+const canAsk = computed(() => health.isOnline && session.userKey !== null)
 const question = ref('')
 const isWaitingForOthers = computed(() => {
   const turn = chat.turns.at(-1)
@@ -34,7 +37,7 @@ watch(question, async () => {
 
 function submit(): void {
   const text = question.value.trim()
-  if (!text || chat.isStreaming || !health.isOnline) return
+  if (!text || chat.isStreaming || !canAsk.value) return
   question.value = ''
   void presence.refresh()
   emit('ask', text)
@@ -98,7 +101,7 @@ function submitOnEnter(event: KeyboardEvent): void {
           class="btn-send m-[22px] size-10"
           aria-label="Frage senden"
           title="Frage senden"
-          :disabled="!question.trim() || !health.isOnline"
+          :disabled="!question.trim() || !canAsk"
         >
           <CornerDownLeft class="size-[18px]" />
         </button>
@@ -107,10 +110,10 @@ function submitOnEnter(event: KeyboardEvent): void {
         v-if="chat.turns.length"
         type="button"
         class="text-muted hover:text-accent grid size-11 shrink-0 place-items-center rounded-[0.625rem] disabled:opacity-40"
-        aria-label="Verlauf löschen"
-        title="Verlauf löschen"
+        aria-label="Chat löschen"
+        title="Chat löschen"
         :disabled="chat.isStreaming"
-        @click="chat.clear"
+        @click="chat.remove(chat.currentId)"
       >
         <Trash2 class="size-5" />
       </button>

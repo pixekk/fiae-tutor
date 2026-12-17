@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { api } from '@/api/client'
 import type { FilterOptions, SearchFilters, Session } from '@/api/types'
 import { readStored, writeStored } from '@/lib/storage'
@@ -9,15 +9,17 @@ const RETRY_DELAY = 5000
 const REQUEST_TIMEOUT = 10_000
 
 export const useSessionStore = defineStore('session', () => {
-  const session = ref<Session>(
-    readStored(STORAGE_KEY, { email: null, is_admin: false }, sessionStorage),
-  )
+  const known = readStored<Session | null>(STORAGE_KEY, null, sessionStorage)
+  const session = ref<Session>(known ?? { email: null, is_admin: false })
+  const isKnown = ref(known !== null)
+  const userKey = computed(() => (isKnown.value ? (session.value.email ?? 'lokal') : null))
   const options = ref<FilterOptions>({ parts: [], years: [], berufe: [], topics: [] })
   const filters = ref<SearchFilters>({ part: null, year: null, beruf: null })
   let pending: Promise<void> | null = null
 
   async function load(): Promise<void> {
     session.value = await api.session(AbortSignal.timeout(REQUEST_TIMEOUT))
+    isKnown.value = true
     writeStored(STORAGE_KEY, session.value, sessionStorage)
   }
 
@@ -41,5 +43,5 @@ export const useSessionStore = defineStore('session', () => {
     }
   }
 
-  return { session, options, filters, ensureLoaded, forget, loadOptions }
+  return { session, userKey, options, filters, ensureLoaded, forget, loadOptions }
 })

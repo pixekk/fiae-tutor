@@ -3,7 +3,7 @@ import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { renderMarkdown } from '@/lib/markdown'
 import { isSourcesPanelOpen } from '@/lib/sourcesPanel'
 import { formatStats } from '@/lib/stats'
-import type { Turn } from '@/stores/chat'
+import type { Turn } from '@/lib/chats'
 import SourceChip from './SourceChip.vue'
 import ThoroughSteps from './ThoroughSteps.vue'
 
