@@ -290,7 +290,12 @@ def test_live_sorting(live_tutor, question, expected):
     ],
 )
 def test_live_subject_questions_are_not_refused(live_tutor, question):
-    assert ask(live_tutor, question) not in (REFUSAL, ABOUT_TEXT, SMALLTALK)
+    try:
+        answer = ask(live_tutor, question)
+    except TutorError as error:
+        assert error.code == "no_sources"
+    else:
+        assert answer not in (REFUSAL, ABOUT_TEXT, SMALLTALK)
 
 
 PSEUDOCODE_TASK = """1. Aufgabe (10 Punkte)

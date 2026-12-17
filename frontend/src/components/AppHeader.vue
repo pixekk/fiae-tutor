@@ -17,11 +17,11 @@ const LOGOUT_URL = '/cdn-cgi/access/logout'
 <template>
   <header class="border-line bg-bg/85 sticky top-0 z-10 border-b backdrop-blur-md">
     <div
-      class="mx-auto flex w-full max-w-[72rem] flex-wrap items-center gap-x-4 px-[1.125rem] pt-2 lg:min-h-16 lg:max-w-none lg:flex-nowrap lg:px-5 lg:py-2.5 2xl:max-w-[72rem] 2xl:gap-x-8 2xl:px-12"
+      class="mx-auto flex w-full max-w-[72rem] flex-wrap items-center gap-x-2 px-[1.125rem] pt-2 lg:min-h-16 lg:max-w-none lg:flex-nowrap lg:gap-x-4 lg:px-5 lg:py-2.5 2xl:max-w-[72rem] 2xl:gap-x-8 2xl:px-12"
     >
       <p class="font-mono font-bold">fiae.tutor</p>
       <nav
-        class="order-last -mx-3 flex w-[calc(100%+1.5rem)] overflow-x-auto lg:order-none lg:mx-0 lg:w-auto lg:min-w-0"
+        class="order-last -mx-3 flex w-[calc(100%+1.5rem)] [scrollbar-width:none] overflow-x-auto lg:order-none lg:mx-0 lg:w-auto lg:min-w-0"
         aria-label="Hauptnavigation"
       >
         <RouterLink class="tab" to="/">Fragen</RouterLink>
@@ -30,7 +30,9 @@ const LOGOUT_URL = '/cdn-cgi/access/logout'
         <RouterLink class="tab" to="/lernkarten">Lernkarten</RouterLink>
         <RouterLink v-if="store.session.is_admin" class="tab" to="/dokumente">Dokumente</RouterLink>
       </nav>
-      <div class="ml-auto flex shrink-0 items-center gap-2 2xl:absolute 2xl:top-2.5 2xl:right-5">
+      <div
+        class="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2 2xl:absolute 2xl:top-2.5 2xl:right-5"
+      >
         <ModelStatus />
         <PresenceBadge class="mr-1" />
         <button
