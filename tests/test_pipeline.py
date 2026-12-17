@@ -8,7 +8,7 @@ from conftest import EXAM_PAGES, SOLUTION, write_pdf
 
 from fiae_tutor import loaders
 from fiae_tutor.app import build_tutor
-from fiae_tutor.bm25 import BM25
+from fiae_tutor.bm25 import BM25, is_term_question
 from fiae_tutor.errors import TutorError
 from fiae_tutor.evaluation import evaluate, hit_rate, load_questions, mean_reciprocal_rank
 from fiae_tutor.ingest import ingest
@@ -250,6 +250,77 @@ def test_follow_up_is_rewritten_before_searching(tutor, material, fake_ollama):
     answer = tutor.rag.ask("Und wie viel Platz braucht das?", history)
     assert answer.query == fake_ollama.reply
     assert answer.sources[0].file == "Datensicherung.md"
+
+
+HISTORY = [{"role": "user", "content": "Vollsicherung"}, {"role": "assistant", "content": "..."}]
+
+
+def test_weak_rewrite_falls_back_to_the_original_question(tutor, material, fake_ollama, caplog):
+    run_ingest(tutor)
+    tutor.settings.min_score = 0.3
+    fake_ollama.reply = "Kuchenrezept Schokolade"
+    answer = tutor.rag.ask("Router Switch Netzwerk", HISTORY)
+    assert answer.query == "Kuchenrezept Schokolade"
+    assert any("Router" in source.text for source in answer.sources)
+    assert "Suchfrage: Kosinus 0.000, BM25 0.00" in caplog.text
+    assert "Originalfrage: Kosinus 0." in caplog.text
+    assert "Kuchenrezept" not in caplog.text and "Router" not in caplog.text
+
+
+def test_keyword_hits_prevent_an_early_refusal(tutor, material, fake_ollama):
+    run_ingest(tutor)
+    tutor.settings.min_score = 0.99
+    answer = tutor.rag.ask("Vollsicherung")
+    assert answer.sources[0].file == "Datensicherung.md"
+    assert "".join(answer.tokens) == fake_ollama.reply
+
+
+def test_dense_mode_still_refuses_weak_hits(tutor, material):
+    run_ingest(tutor)
+    tutor.settings.min_score = 0.99
+    tutor.settings.retrieval_mode = "dense"
+    assert tutor.rag.ask("Vollsicherung").sources == []
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        ("Pseudocode", True),
+        ("Pseudocode als Codefeld", True),
+        ("Pseudocode Beispiel Lösung", True),
+        ("Was ist Pseudocode?", True),
+        ("Welche Normalform erfüllt die Tabelle Pflanzen nach dem Umbau?", False),
+        ("Und?", False),
+        ("?", False),
+    ],
+)
+def test_term_questions(question, expected):
+    assert is_term_question(question) is expected
+
+
+def add_pseudocode_files(settings):
+    for year in range(2030, 2038):
+        folder = settings.data_dir / "ap2" / f"{year}-sommer"
+        folder.mkdir(parents=True)
+        task = f"1. Aufgabe (10 Punkte)\nPseudocode Pseudocode Pseudocode: Zählen Sie {year} Igel.\n"
+        (folder / "aufgaben.txt").write_text(task, encoding="utf-8")
+    solution = "1. Aufgabe (10 Punkte)\nLösung in Pseudocode: Für jeden Igel erhöhe anzahl um eins, gib anzahl aus.\n"
+    (folder / "loesungen.txt").write_text(solution, encoding="utf-8")
+
+
+@pytest.mark.parametrize("mode", ["dense", "bm25", "hybrid"])
+def test_term_question_also_searches_solution_files(tutor, settings, mode):
+    add_pseudocode_files(settings)
+    settings.retrieval_mode = mode
+    run_ingest(tutor)
+    plain = tutor.retriever.search("Pseudocode").hits
+    assert {hit.chunk.meta.kind for hit in plain} == {"pruefung"}
+
+    sources = tutor.rag.ask("Pseudocode").sources
+    assert [source.file for source in sources if source.meta.kind == "loesung"] == [
+        "ap2/2037-sommer/loesungen.txt"
+    ]
+    assert len(sources) == settings.top_k
 
 
 def test_quiz_draws_whole_task_and_finds_solution(tutor, material, fake_ollama):

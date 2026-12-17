@@ -19,6 +19,8 @@ STOPWORDS = set(
     "vor war warum was welche welcher welches wenn wer werden wie wieso wir wird wo zu zum zur zwischen".split()
 )
 
+TERM_QUESTION_WORDS = 3
+
 stemmer = snowballstemmer.stemmer("german")
 stemmer_lock = threading.Lock()
 
@@ -34,6 +36,10 @@ def tokenize(text: str) -> list[str]:
     """Kleinschreiben, Füllwörter entfernen, auf den Wortstamm kürzen ("Datenbanken" -> "datenbank")."""
     words = re.findall(r"\w+(?:[+#]+)?", text.lower())
     return [stem(word) for word in words if word not in STOPWORDS]
+
+
+def is_term_question(text: str) -> bool:
+    return 0 < len(tokenize(text)) <= TERM_QUESTION_WORDS
 
 
 class BM25:

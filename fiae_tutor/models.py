@@ -120,3 +120,4 @@ class Hit:
 class SearchResult:
     hits: list[Hit] = field(default_factory=list)
     best_similarity: float | None = None
+    best_keyword_score: float | None = None

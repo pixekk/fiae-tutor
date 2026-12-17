@@ -3,7 +3,7 @@
 import json
 import threading
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from .bm25 import BM25
 from .config import RetrievalMode, Settings
@@ -16,6 +16,7 @@ from .store import VectorStore
 
 # Üblicher Wert aus der Literatur. Größer heißt: Spitzenplätze zählen weniger stark.
 RRF_K = 60
+SOLUTION_SLOTS = 2
 
 EMPTY_INDEX = "Der Index ist leer. Lege Unterlagen in data/ ab und starte: fiae ingest"
 RANKING_SCHEMA = {
@@ -86,6 +87,8 @@ class Retriever:
         limit: int | None = None,
         mode: RetrievalMode | None = None,
         rerank: bool | None = None,
+        vector: list[float] | None = None,
+        with_solutions: bool = False,
     ) -> SearchResult:
         self.refresh()
         filters = filters or Filters()
@@ -94,20 +97,35 @@ class Retriever:
         rerank = self.settings.rerank if rerank is None else rerank
         candidates = max(limit, self.settings.candidates)
 
-        # Jede Suche holt erst mehr Kandidaten als nötig. Fusion und Reranking wählen daraus aus.
-        rankings = []
-        best_similarity = None
-        if mode in ("dense", "hybrid"):
-            dense = self.store.search(self.ollama.embed([query])[0], candidates, filters)
-            best_similarity = dense[0].score if dense else None
-            rankings.append(dense)
-        if mode in ("bm25", "hybrid"):
-            rankings.append(self.search_keywords(query, candidates, filters))
+        if vector is None and mode != "bm25":
+            vector = self.ollama.embed([query])[0]
 
-        hits = fuse(rankings) if len(rankings) > 1 else rankings[0]
+        # Jede Suche holt erst mehr Kandidaten als nötig. Fusion und Reranking wählen daraus aus.
+        dense = self.store.search(vector, candidates, filters) if mode != "bm25" else []
+        keywords = self.search_keywords(query, candidates, filters) if mode != "dense" else []
+        hits = combine(dense, keywords, mode)
         if rerank and len(hits) > 1:
             hits = self.rerank(query, hits[:candidates])
-        return SearchResult(hits[:limit], best_similarity)
+        hits = hits[:limit]
+
+        if with_solutions and filters.kind is None:
+            solutions_only = replace(filters, kind="loesung")
+            dense_solutions = self.store.search(vector, candidates, solutions_only) if mode != "bm25" else []
+            similar = [hit for hit in dense_solutions if hit.score >= self.settings.min_score]
+            matching = self.search_keywords(query, candidates, solutions_only) if mode != "dense" else []
+            hits = reserve_slots(hits, combine(similar, matching, mode), limit)
+        return SearchResult(
+            hits,
+            best_similarity=dense[0].score if dense else None,
+            best_keyword_score=keywords[0].score if keywords else None,
+        )
+
+    def embed_queries(self, queries: list[str]) -> dict[str, list[float]]:
+        self.refresh()
+        if self.settings.retrieval_mode == "bm25":
+            return {}
+        unique = list(dict.fromkeys(queries))
+        return dict(zip(unique, self.ollama.embed(unique), strict=True))
 
     def search_keywords(self, query: str, limit: int, filters: Filters) -> list[Hit]:
         index = self.index
@@ -132,6 +150,19 @@ class Retriever:
         chosen = [number - 1 for number in dict.fromkeys(ranking) if 1 <= number <= len(hits)]
         rest = [index for index in range(len(hits)) if index not in chosen]
         return [hits[index] for index in chosen + rest]
+
+
+def combine(dense: list[Hit], keywords: list[Hit], mode: RetrievalMode) -> list[Hit]:
+    if mode == "hybrid":
+        return fuse([dense, keywords])
+    return dense or keywords
+
+
+def reserve_slots(hits: list[Hit], solutions: list[Hit], limit: int) -> list[Hit]:
+    found = {hit.chunk.id for hit in hits}
+    free_slots = SOLUTION_SLOTS - sum(hit.chunk.meta.kind == "loesung" for hit in hits)
+    extra = [hit for hit in solutions if hit.chunk.id not in found][: max(0, free_slots)]
+    return hits[: limit - len(extra)] + extra
 
 
 def fuse(rankings: list[list[Hit]]) -> list[Hit]:

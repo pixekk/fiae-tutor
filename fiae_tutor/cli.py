@@ -1,4 +1,4 @@
-"""Kommandozeile: fiae ingest | ask | quiz | chunks | eval | status | openapi | serve"""
+"""Kommandozeile: fiae ingest | ask | quiz | chunks | eval | scores | status | openapi | serve"""
 
 import argparse
 import sys
@@ -6,6 +6,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from .app import Tutor, build_tutor
+from .bm25 import is_term_question
 from .config import BERUFE, Settings
 from .errors import TutorError
 from .evaluation import evaluate, hit_rate, load_questions, mean_reciprocal_rank
@@ -70,6 +71,12 @@ def build_parser() -> argparse.ArgumentParser:
     command.add_argument("--k", type=int, help="Anzahl Treffer (Standard: TOP_K)")
     command.add_argument("--rerank", action="store_true", help="mit Reranking durch das Sprachmodell")
     command.set_defaults(run=run_eval)
+
+    command = commands.add_parser(
+        "scores", parents=[filters], help="Ähnlichkeit der besten Treffer zeigen, um MIN_SCORE zu wählen"
+    )
+    command.add_argument("questions", nargs="+")
+    command.set_defaults(run=run_scores)
 
     command = commands.add_parser("status", help="Index und Verbindungen anzeigen")
     command.set_defaults(run=run_status)
@@ -186,6 +193,19 @@ def run_eval(args: argparse.Namespace, settings: Settings) -> None:
             if result.rank is None:
                 best = result.found[0].source_label() if result.found else "nichts"
                 print(f"        nicht gefunden: {result.question.question} (Platz 1 war: {best})")
+
+
+def run_scores(args: argparse.Namespace, settings: Settings) -> None:
+    tutor = build_tutor(settings)
+    print(f"MIN_SCORE {settings.min_score}\n")
+    print("Kosinus    BM25  Frage")
+    for question in args.questions:
+        result = tutor.retriever.search(
+            question, filters_from(args), mode="hybrid", with_solutions=is_term_question(question)
+        )
+        print(f"{result.best_similarity or 0:7.3f} {result.best_keyword_score or 0:7.2f}  {question}")
+        for hit in result.hits:
+            print(f"                   {hit.chunk.source_label()} ({hit.chunk.meta.kind})")
 
 
 def run_status(args: argparse.Namespace, settings: Settings) -> None:

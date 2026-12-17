@@ -1,15 +1,19 @@
 """Schritt 5 der Pipeline: Retrieval und Sprachmodell zu einer belegten Antwort verbinden."""
 
+import logging
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 
+from .bm25 import is_term_question
 from .config import Settings
 from .guard import guard_stream
 from .intent import detect_intent, fixed_reply
-from .models import Chunk, Filters
+from .models import Chunk, Filters, SearchResult
 from .ollama import Message, Ollama, TokenStats
 from .prompts import NO_ANSWER, answer_messages, rewrite_messages
-from .retrieval import Retriever
+from .retrieval import Retriever, fuse
+
+logger = logging.getLogger(__name__)
 
 # Verlauf kürzen, damit im Kontextfenster (LLM_NUM_CTX) genug Platz für die Quellen bleibt.
 HISTORY_LIMIT = 6
@@ -53,17 +57,44 @@ class RagPipeline:
         if history:
             query = self.ollama.complete(rewrite_messages(question, history)).strip() or question
 
-        result = self.retriever.search(query, filters)
-        similarity = result.best_similarity
-        # Ist schon der beste Treffer zu unähnlich, wird das Modell gar nicht erst gefragt.
-        # Ohne passenden Kontext könnte es nur raten.
-        if not result.hits or (similarity is not None and similarity < self.settings.min_score):
+        sources = self.find_sources([query], question, filters)
+        if not sources:
             return Answer(query, [], iter([f"{NO_ANSWER} {tip}"]))
 
-        sources = [hit.chunk for hit in result.hits]
         stats = TokenStats()
         tokens = self.ollama.stream(answer_messages(question, sources, history), stats=stats)
         return Answer(query, sources, add_tip(guard_stream(tokens), tip), stats)
+
+    def find_sources(self, queries: list[str], question: str, filters: Filters | None) -> list[Chunk]:
+        vectors = self.retriever.embed_queries([*queries, question])
+
+        def search(query: str) -> SearchResult:
+            return self.retriever.search(
+                query, filters, vector=vectors.get(query), with_solutions=is_term_question(query)
+            )
+
+        results = [search(query) for query in queries]
+        if not any(self.is_similar(result) for result in results):
+            fallback = search(question) if question not in queries else None
+            logger.warning(
+                "Schwache Treffer. Suchfrage: %s. Originalfrage: %s. MIN_SCORE: %s",
+                ", ".join(describe_scores(result) for result in results),
+                describe_scores(fallback) if fallback else "identisch",
+                self.settings.min_score,
+            )
+            if fallback:
+                results.append(fallback)
+
+        usable = [result for result in results if self.is_similar(result) or result.best_keyword_score]
+        return [hit.chunk for hit in fuse([result.hits for result in usable])[: self.settings.top_k]]
+
+    def is_similar(self, result: SearchResult) -> bool:
+        similarity = result.best_similarity
+        return bool(result.hits) and (similarity is None or similarity >= self.settings.min_score)
+
+
+def describe_scores(result: SearchResult) -> str:
+    return f"Kosinus {result.best_similarity or 0:.3f}, BM25 {result.best_keyword_score or 0:.2f}"
 
 
 def add_tip(tokens: Iterator[str], tip: str) -> Iterator[str]:
