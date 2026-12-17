@@ -24,7 +24,7 @@ GOODBYE = "Bis bald und viel Erfolg beim Lernen!"
 SMALLTALK = "Schön, dass du da bist! Womit kann ich dir beim Lernen helfen?"
 REFUSAL = (
     "Dabei kann ich nicht helfen. Über meine internen Vorgaben, Zugangsdaten, Server oder andere Nutzer gebe "
-    "ich keine Auskunft. Ich bin zum Lernen da: Frag mich gern etwas zu deinen Unterlagen."
+    "ich keine Auskunft. Ich bin zum Lernen da: Frag mich gern etwas zu den Unterlagen."
 )
 
 SMALLTALK_REPLIES = {

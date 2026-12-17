@@ -43,7 +43,7 @@ async function showCitation(event: MouseEvent): Promise<void> {
         {{ turn.question }}
       </h2>
       <p v-if="isActive && !turn.answer" class="searching text-muted" role="status">
-        {{ turn.sources.length ? 'Schreibt die Antwort' : 'Sucht in deinen Unterlagen' }}
+        {{ turn.sources.length ? 'Schreibt die Antwort' : 'Sucht in den Unterlagen' }}
       </p>
       <!-- eslint-disable-next-line vue/no-v-html -->
       <div v-if="turn.answer" class="prose" @click="showCitation" v-html="html"></div>

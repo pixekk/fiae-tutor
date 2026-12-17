@@ -31,7 +31,7 @@ def main() -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="fiae", description="Fragen an die eigenen Lernunterlagen stellen")
+    parser = argparse.ArgumentParser(prog="fiae", description="Fragen an die Unterlagen stellen")
     commands = parser.add_subparsers(required=True, metavar="BEFEHL")
 
     filters = argparse.ArgumentParser(add_help=False)

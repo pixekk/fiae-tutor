@@ -29,7 +29,7 @@ class IngestReport:
 
 def find_files(data_dir: Path) -> dict[str, Path]:
     if not data_dir.is_dir():
-        raise TutorError(f"Ordner {data_dir} nicht gefunden. Lege dort deine Unterlagen ab.")
+        raise TutorError(f"Ordner {data_dir} nicht gefunden. Lege dort Unterlagen ab.")
     files = {}
     for path in sorted(data_dir.rglob("*")):
         relative = path.relative_to(data_dir)

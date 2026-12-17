@@ -46,13 +46,13 @@ onMounted(scrollToEnd)
 
 <template>
   <main class="page" :class="{ 'is-margin-closed': !isSourcesPanelOpen }">
-    <h1 class="sr-only">Fragen an deine Unterlagen</h1>
+    <h1 class="sr-only">Fragen an die Unterlagen</h1>
     <div class="flex-1">
       <div v-if="!chat.turns.length" class="with-margin pt-10 pb-8 lg:pt-16">
         <div>
           <p class="text-3xl leading-tight font-bold text-balance">Was willst du nachschlagen?</p>
           <p class="text-muted mt-3 max-w-[52ch]">
-            Die Antwort kommt nur aus deinen Unterlagen. Steht dort nichts dazu, erfährst du das
+            Die Antwort kommt nur aus den Unterlagen. Steht dort nichts dazu, erfährst du das
             auch.
           </p>
         </div>

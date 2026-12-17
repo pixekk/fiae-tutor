@@ -1,7 +1,7 @@
 # fiae-tutor
 
 Ein lokales RAG-System zum Lernen für die IHK-Abschlussprüfungen (Fachinformatiker Anwendungsentwicklung,
-AP1 und AP2). Du stellst Fragen zu deinen eigenen Unterlagen und bekommst Antworten mit Quelle und Seite.
+AP1 und AP2). Du stellst Fragen zu den Unterlagen und bekommst Antworten mit Quelle und Seite.
 Im Prüfungsmodus zieht das System eine Aufgabe, wartet auf deine Antwort und schätzt sie ein.
 
 Die Pipeline ist selbst gebaut, ohne LangChain oder LlamaIndex. Ziel ist, zu verstehen, wie RAG funktioniert.
@@ -56,7 +56,7 @@ ollama pull bge-m3
 git clone https://github.com/pixekk/fiae-tutor.git
 cd fiae-tutor
 cp .env.example .env        # OLLAMA_URL und ADMIN_EMAIL anpassen
-mkdir -p data               # eigene Unterlagen hier ablegen
+mkdir -p data               # Unterlagen hier ablegen
 docker compose up -d --build
 docker compose exec backend fiae ingest
 ```
