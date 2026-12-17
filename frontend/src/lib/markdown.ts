@@ -13,6 +13,10 @@ import typescript from 'highlight.js/lib/languages/typescript'
 import xml from 'highlight.js/lib/languages/xml'
 import MarkdownIt from 'markdown-it'
 
+const COPY_BUTTON = '<button type="button" class="copy-button" data-copy>Kopieren</button>'
+const VIEW_BUTTONS =
+  '<div class="view-buttons" role="group" aria-label="Ansicht"><button type="button" data-show="diagram">Diagramm</button><button type="button" data-show="text">Text</button></div>'
+
 const languages = {
   bash,
   csharp,
@@ -56,7 +60,16 @@ markdown.renderer.rules.citation = (tokens, index) => {
 for (const name of ['fence', 'code_block'] as const) {
   const render = markdown.renderer.rules[name]!
   markdown.renderer.rules[name] = (...args) =>
-    `<div class="code-block"><button type="button" class="copy-button" data-copy>Kopieren</button>${render(...args)}</div>`
+    `<div class="code-block">${COPY_BUTTON}${render(...args)}</div>`
+}
+
+const renderFence = markdown.renderer.rules.fence!
+markdown.renderer.rules.fence = (tokens, index, ...rest) => {
+  if (tokens[index]!.info.trim().toLowerCase() !== 'mermaid') {
+    return renderFence(tokens, index, ...rest)
+  }
+  const code = markdown.utils.escapeHtml(tokens[index]!.content)
+  return `<div class="code-block" data-diagram>${COPY_BUTTON}${VIEW_BUTTONS}<pre><code>${code}</code></pre></div>`
 }
 
 // Das Modell schreibt Quellen oft direkt hinter das Ende eines Codeblocks. Markdown erkennt das Ende

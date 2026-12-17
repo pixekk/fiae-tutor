@@ -1,16 +1,14 @@
 <script setup lang="ts">
 import { ChevronLeft, ChevronRight, Download, Trash2 } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
-import { copyCode } from '@/lib/copyCode'
+import AnswerText from '@/components/AnswerText.vue'
 import { downloadText, flashcardsToMarkdown } from '@/lib/flashcards'
-import { renderMarkdown } from '@/lib/markdown'
 import { useFlashcardStore } from '@/stores/flashcards'
 
 const store = useFlashcardStore()
 const index = ref(0)
 const isAnswerOpen = ref(false)
 const card = computed(() => store.cards[index.value])
-const html = computed(() => renderMarkdown(card.value?.answer ?? ''))
 
 function move(step: number): void {
   index.value = (index.value + step + store.cards.length) % store.cards.length
@@ -54,8 +52,7 @@ watch(card, () => (isAnswerOpen.value = false))
               {{ isAnswerOpen ? 'Antwort verbergen' : 'Antwort zeigen' }}
             </button>
             <div v-if="isAnswerOpen" class="mt-5">
-              <!-- eslint-disable-next-line vue/no-v-html -->
-              <div class="prose" @click="copyCode" v-html="html"></div>
+              <AnswerText :text="card.answer" />
               <ol
                 v-if="card.sources.length"
                 class="text-muted border-line mt-5 list-decimal border-t pt-3 pl-5 text-sm"

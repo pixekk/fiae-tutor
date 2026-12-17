@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
-import { copyCode } from '@/lib/copyCode'
-import { renderMarkdown } from '@/lib/markdown'
 import { isSourcesPanelOpen } from '@/lib/sourcesPanel'
 import { formatStats } from '@/lib/stats'
 import type { Turn } from '@/lib/chats'
 import { useFlashcardStore } from '@/stores/flashcards'
+import AnswerText from './AnswerText.vue'
 import RetryButton from './RetryButton.vue'
 import SourceChip from './SourceChip.vue'
 import ThoroughSteps from './ThoroughSteps.vue'
@@ -19,12 +18,6 @@ const sourceList = useTemplateRef<HTMLElement>('sourceList')
 const cited = computed(
   () => new Set([...props.turn.answer.matchAll(/\[(\d{1,2})\]/g)].map((match) => Number(match[1]))),
 )
-const html = computed(() => renderMarkdown(props.turn.answer, props.turn.sources.length))
-
-function handleClick(event: MouseEvent): void {
-  void copyCode(event)
-  void showCitation(event)
-}
 
 function showSources(): void {
   isSourcesPanelOpen.value = true
@@ -59,8 +52,13 @@ async function showCitation(event: MouseEvent): Promise<void> {
       <p v-else-if="isActive && !turn.answer" class="searching text-muted" role="status">
         {{ turn.sources.length ? 'Schreibt die Antwort' : 'Sucht in den Unterlagen' }}
       </p>
-      <!-- eslint-disable-next-line vue/no-v-html -->
-      <div v-if="turn.answer" class="prose" @click="handleClick" v-html="html"></div>
+      <AnswerText
+        v-if="turn.answer"
+        :text="turn.answer"
+        :source-count="turn.sources.length"
+        :is-complete="!isActive"
+        @click="showCitation"
+      />
       <div class="text-muted mt-3 flex flex-wrap items-center gap-x-4 text-xs tabular-nums">
         <p v-if="turn.check?.total">
           Geprüft: {{ turn.check.supported }} von {{ turn.check.total }} Aussagen belegt
