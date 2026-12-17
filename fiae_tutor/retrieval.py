@@ -8,6 +8,7 @@ from dataclasses import dataclass, replace
 from .bm25 import BM25
 from .config import RetrievalMode, Settings
 from .errors import TutorError
+from .metadata import pair_key
 from .models import Chunk, Filters, Hit, SearchResult
 from .ollama import Ollama
 from .prompts import rerank_messages
@@ -111,9 +112,8 @@ class Retriever:
         if with_solutions and filters.kind is None:
             solutions_only = replace(filters, kind="loesung")
             dense_solutions = self.store.search(vector, candidates, solutions_only) if mode != "bm25" else []
-            similar = [hit for hit in dense_solutions if hit.score >= self.settings.min_score]
             matching = self.search_keywords(query, candidates, solutions_only) if mode != "dense" else []
-            hits = reserve_slots(hits, combine(similar, matching, mode), limit)
+            hits = reserve_slots(hits, combine(dense_solutions, matching, mode), limit)
         return SearchResult(
             hits,
             best_similarity=dense[0].score if dense else None,
@@ -161,7 +161,10 @@ def combine(dense: list[Hit], keywords: list[Hit], mode: RetrievalMode) -> list[
 def reserve_slots(hits: list[Hit], solutions: list[Hit], limit: int) -> list[Hit]:
     found = {hit.chunk.id for hit in hits}
     free_slots = SOLUTION_SLOTS - sum(hit.chunk.meta.kind == "loesung" for hit in hits)
-    extra = [hit for hit in solutions if hit.chunk.id not in found][: max(0, free_slots)]
+    tasks = {(pair_key(hit.chunk.file), hit.chunk.task) for hit in hits if hit.chunk.task}
+    missing = [hit for hit in solutions if hit.chunk.id not in found]
+    missing.sort(key=lambda hit: (pair_key(hit.chunk.file), hit.chunk.task) not in tasks)
+    extra = missing[: max(0, free_slots)]
     return hits[: limit - len(extra)] + extra
 
 

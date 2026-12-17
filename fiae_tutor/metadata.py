@@ -2,6 +2,7 @@
 
 import re
 import unicodedata
+from functools import lru_cache
 from pathlib import PurePosixPath
 
 from .config import BERUFE
@@ -28,6 +29,8 @@ SEASONS = [
 ]
 SHORT_SEASONS = {"F": "Frühjahr", "S": "Sommer", "H": "Herbst", "W": "Winter"}
 UMLAUTS = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "Ä": "Ae", "Ö": "Oe", "Ü": "Ue", "ß": "ss"})
+TASK_FOLDERS = {"aufgabe", "aufgaben", "loesung", "loesungen"}
+TASK_WORDS = TASK_FOLDERS | {"musterloesung", "musterloesungen", "loesungshinweise", "loesungsvorschlag"}
 
 
 def spell_out_umlauts(text: str) -> str:
@@ -50,6 +53,19 @@ def find_beruf(text: str) -> str | None:
         return None
     name = match[1].lower()
     return BERUF_ALIASES.get(name, name)
+
+
+@lru_cache(maxsize=10_000)
+def pair_key(file: str) -> tuple[str, ...]:
+    """Gleich für Aufgaben- und Lösungsdatei einer Prüfung.
+
+    ap1/2023/aufgaben.pdf und ap1/2023/loesungen.pdf ergeben dasselbe, ebenso uml-uebung.pdf und
+    uml-uebung-loesung.pdf im selben Ordner oder ein Unterordner loesungen/.
+    """
+    path = PurePosixPath(spell_out_umlauts(file).lower())
+    folders = [folder for folder in path.parent.parts if folder not in TASK_FOLDERS]
+    words = [word for word in re.split(r"[-_. ]+", path.stem) if word and word not in TASK_WORDS]
+    return (*folders, "/", *words)
 
 
 def detect_metadata(document: Document) -> DocumentMeta:

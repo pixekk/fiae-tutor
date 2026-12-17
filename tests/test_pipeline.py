@@ -323,6 +323,23 @@ def test_term_question_also_searches_solution_files(tutor, settings, mode):
     assert len(sources) == settings.top_k
 
 
+def test_term_question_prefers_the_solution_of_a_found_task(tutor, settings):
+    add_pseudocode_files(settings)
+    for name, text in {
+        "ap2/2037-sommer/loesungen.txt": "1. Aufgabe (10 Punkte)\nFür jeden Igel erhöhe anzahl um eins.\n",
+        "ap1/2020-herbst/loesungen.txt": "".join(
+            f"{number}. Aufgabe (10 Punkte)\nDer Router {number} verbindet Netze.\n" for number in range(1, 9)
+        ),
+    }.items():
+        path = settings.data_dir / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    run_ingest(tutor)
+    settings.top_k = 8
+    files = [source.file for source in tutor.rag.ask("Pseudocode").sources]
+    assert "ap2/2037-sommer/loesungen.txt" in files
+
+
 def test_quiz_draws_whole_task_and_finds_solution(tutor, material, fake_ollama):
     run_ingest(tutor)
     task = tutor.quiz.draw("Router Switch Netzwerk")

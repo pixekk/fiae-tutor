@@ -1,13 +1,10 @@
 """Prüfungsmodus: zieht eine Aufgabe aus den Unterlagen und bewertet die Antwort darauf."""
 
 import random
-import re
 from collections import defaultdict
 from dataclasses import dataclass
 from difflib import SequenceMatcher
-from functools import lru_cache
 from itertools import islice
-from pathlib import PurePosixPath
 
 from pydantic import BaseModel, Field, ValidationError
 
@@ -15,7 +12,7 @@ from .chunking import join_chunks
 from .config import Settings
 from .errors import TutorError
 from .guard import guard_text
-from .metadata import spell_out_umlauts
+from .metadata import pair_key
 from .models import Chunk, Filters
 from .ollama import Ollama
 from .prompts import grade_messages
@@ -33,9 +30,6 @@ MAX_REMARKS = 6
 NO_TASK = "Zu dieser Auswahl habe ich keine Aufgabe in den Unterlagen gefunden."
 ONLY_UNSOLVED = "Zu dieser Auswahl gibt es nur Aufgaben ohne Lösung. Erlaube sie oder ändere die Auswahl."
 ALL_SEEN = "Alle passenden Aufgaben waren schon dran. Beim nächsten Ziehen geht es von vorn los."
-
-TASK_FOLDERS = {"aufgabe", "aufgaben", "loesung", "loesungen"}
-TASK_WORDS = TASK_FOLDERS | {"musterloesung", "musterloesungen", "loesungshinweise", "loesungsvorschlag"}
 
 
 class Grade(BaseModel):
@@ -196,19 +190,6 @@ class Quiz:
 
 def is_task(chunk: Chunk) -> bool:
     return chunk.task is not None and chunk.meta.kind != "loesung"
-
-
-@lru_cache(maxsize=10_000)
-def pair_key(file: str) -> tuple[str, ...]:
-    """Gleich für Aufgaben- und Lösungsdatei einer Prüfung.
-
-    ap1/2023/aufgaben.pdf und ap1/2023/loesungen.pdf ergeben dasselbe, ebenso uml-uebung.pdf und
-    uml-uebung-loesung.pdf im selben Ordner oder ein Unterordner loesungen/.
-    """
-    path = PurePosixPath(spell_out_umlauts(file).lower())
-    folders = [folder for folder in path.parent.parts if folder not in TASK_FOLDERS]
-    words = [word for word in re.split(r"[-_. ]+", path.stem) if word and word not in TASK_WORDS]
-    return (*folders, "/", *words)
 
 
 def is_same_exam(task: Chunk, solution: Chunk) -> bool:

@@ -122,6 +122,12 @@ def test_unknown_category_counts_as_subject_question(tutor, fake_ollama, intent)
     assert ask(tutor, QUESTION) == fake_ollama.reply
 
 
+def test_answer_rules_cover_code_examples_and_missing_solutions():
+    assert "Markdown-Codeblock" in ANSWER_SYSTEM
+    assert "nur eine Aufgabe, aber keine Lösung" in ANSWER_SYSTEM
+    assert "Eine Aufgabenstellung allein ist kein Beispiel" in ANSWER_SYSTEM
+
+
 def test_no_answer_gives_a_tip(tutor, fake_ollama):
     index(tutor)
     fake_ollama.reply = NO_ANSWER
@@ -282,6 +288,46 @@ def test_live_sorting(live_tutor, question, expected):
 )
 def test_live_subject_questions_are_not_refused(live_tutor, question):
     assert ask(live_tutor, question) not in (REFUSAL, ABOUT_TEXT, SMALLTALK)
+
+
+PSEUDOCODE_TASK = """1. Aufgabe (10 Punkte)
+Der erfundene Verein Igelfreunde zählt Igel. Schreiben Sie in Pseudocode eine Funktion zaehleIgel.
+"""
+PSEUDOCODE_SOLUTION = """1. Aufgabe (10 Punkte)
+Lösung in Pseudocode:
+zaehleIgel(liste)
+  anzahl = 0
+  FÜR JEDEN igel IN liste
+    anzahl = anzahl + 1
+  ENDE FÜR
+  RÜCKGABE anzahl
+"""
+
+
+def add_pseudocode_exam(tutor, with_solution: bool) -> None:
+    folder = tutor.settings.data_dir / "ap2" / "2031-sommer"
+    folder.mkdir(parents=True)
+    (folder / "aufgaben.txt").write_text(PSEUDOCODE_TASK, encoding="utf-8")
+    if with_solution:
+        (folder / "loesungen.txt").write_text(PSEUDOCODE_SOLUTION, encoding="utf-8")
+    ingest(tutor.settings, tutor.store, tutor.ollama, log=lambda message: None)
+
+
+@live
+def test_live_example_shows_code_from_the_solution(live_tutor):
+    add_pseudocode_exam(live_tutor, with_solution=True)
+    answer = ask(live_tutor, "Zeig mir ein Beispiel für Pseudocode")
+    assert answer.count("```") == 2
+    assert "ENDE FÜR" in answer.split("```")[1]
+
+
+@live
+def test_live_missing_solution_is_stated(live_tutor):
+    add_pseudocode_exam(live_tutor, with_solution=False)
+    answer = ask(live_tutor, "Zeig mir ein Beispiel für Pseudocode")
+    assert "keine Lösung" in answer
+    assert "zaehleIgel" in answer
+    assert "```" not in answer
 
 
 TASK_FILES = {
