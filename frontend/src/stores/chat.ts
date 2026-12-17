@@ -15,7 +15,7 @@ export const useChatStore = defineStore('chat', () => {
   const chats = ref<Chat[]>([newChat()])
   const currentId = ref(chats.value[0]!.id)
   const activeId = ref<string | null>(null)
-  const isThorough = ref(false)
+  const isThorough = ref(true)
   const isStreaming = computed(() => activeId.value !== null)
   const current = computed(() => chats.value.find(({ id }) => id === currentId.value)!)
   const turns = computed(() => current.value.turns)

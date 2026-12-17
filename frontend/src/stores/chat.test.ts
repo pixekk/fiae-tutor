@@ -83,16 +83,15 @@ describe('chat', () => {
     )
     const chat = useChatStore()
     await chat.ask('Frage', filters)
-    expect(spy.mock.lastCall?.[0].thorough).toBe(false)
-
-    chat.isThorough = true
-    await chat.ask('Frage', filters)
     expect(spy.mock.lastCall?.[0].thorough).toBe(true)
-    expect(chat.turns[1]).toMatchObject({ step: 'check', check: { supported: 3, total: 4 } })
+    expect(chat.turns[0]).toMatchObject({ step: 'check', check: { supported: 3, total: 4 } })
 
     chat.isThorough = false
-    await chat.retry(chat.turns[1]!.id, filters)
+    await chat.retry(chat.turns[0]!.id, filters)
     expect(spy.mock.lastCall?.[0].thorough).toBe(true)
+
+    await chat.ask('Frage', filters)
+    expect(spy.mock.lastCall?.[0].thorough).toBe(false)
   })
 
   it('ersetzt beim Wiederholen den fehlgeschlagenen Versuch', async () => {
