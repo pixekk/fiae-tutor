@@ -1,14 +1,14 @@
 """Wünsche nach Beispielen und Diagrammen. Alle Texte sind frei erfunden."""
 
-import os
+import re
 
 import pytest
+from conftest import add_files, ask, live
 
-from fiae_tutor.app import build_tutor
 from fiae_tutor.checking import UNSUPPORTED, check_answer, split_parts
-from fiae_tutor.ingest import ingest
 from fiae_tutor.models import Filters
-from fiae_tutor.prompts import ANSWER_SYSTEM, NO_ANSWER, NO_IMAGES, OWN_EXAMPLE
+from fiae_tutor.prompts import ANSWER_SYSTEM, NO_ANSWER, NO_IMAGES, NO_SOLUTION, OWN_EXAMPLE
+from fiae_tutor.retrieval import wants_solution
 
 JOIN_NOTES = """# Verbundabfragen
 
@@ -30,6 +30,12 @@ CLASS_NOTES = """# Klassen im Igelhaus
 Die Klasse Tier hat die Attribute name und gewicht. Die Klasse Igel erbt von der Klasse Tier.
 Ein Garten enthält beliebig viele Igel.
 """
+UML_NOTES = """# Klassendiagramm
+
+Ein Klassendiagramm zeigt Klassen mit Attributen und Methoden sowie ihre Beziehungen.
+Eine Assoziation zeigt, dass sich zwei Klassen kennen. Bei der Vererbung übernimmt eine Klasse die Merkmale einer anderen.
+Bei der Komposition kann ein Teil nicht ohne das Ganze bestehen.
+"""
 LAYER_NOTES = """# Schichten der Igel-App
 
 Die Igel-App besteht aus drei Schichten. Die Oberfläche ruft die Logikschicht auf.
@@ -38,14 +44,6 @@ Die Logikschicht ruft die Datenschicht auf.
 JOIN_QUESTION = "Was ist ein INNER JOIN? Zeig mir ein Beispiel"
 JOIN_COMPARISON = "Worin unterscheiden sich INNER, LEFT und FULL JOIN? Gib je ein Beispiel."
 SOLUTION_FILE = "ap2/2031-sommer/loesungen.txt"
-
-
-def add_files(tutor, files: dict[str, str]) -> None:
-    for name, text in files.items():
-        path = tutor.settings.data_dir / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
-    ingest(tutor.settings, tutor.store, tutor.ollama, log=lambda message: None)
 
 
 def many_notes() -> dict[str, str]:
@@ -135,9 +133,146 @@ def test_prompt_names_sources_with_matching_code(tutor, fake_ollama):
     prompt = fake_ollama.chats[-1]["messages"][-1]["content"].split("</frage>")[1]
     assert "Code aus den Unterlagen steht in" in prompt and f"[{number}]" in prompt
 
-    for question in ("Was ist ein INNER JOIN?", "Zeige den INNER JOIN als Bild"):
-        assert "".join(tutor.rag.ask(question).tokens) == fake_ollama.reply
-        assert fake_ollama.chats[-1]["messages"][-1]["content"].endswith("</frage>")
+    assert "".join(tutor.rag.ask("Was ist ein INNER JOIN?").tokens) == fake_ollama.reply
+    assert "Code aus den Unterlagen" not in fake_ollama.chats[-1]["messages"][-1]["content"]
+
+
+def last_prompt(tutor, fake_ollama, question: str, history=None) -> str:
+    "".join(tutor.rag.ask(question, history).tokens)
+    return fake_ollama.chats[-1]["messages"][-1]["content"]
+
+
+CODE_WISHES = (
+    "Gebe mir ein Beispiel für eine Java-Klasse mit Konstruktor, ein paar Klassenvariablen und Funktionen als Code",
+    "Zeige mir ein JOIN-Beispiel",
+    "Zeige Pseudocode für Bubblesort",
+)
+SORT_NOTES = """# Bubblesort
+
+Aufgabe: Erstellen Sie ein Programmfragment in Pseudocode, das sieben Igel nach Gewicht sortiert.
+"""
+JAVA_NOTES = """# Java-Klassen
+
+Aufgabe: Bestimmen Sie die Kopfzeile der Klasse Igelhaus in Java. Der Konstruktor bekommt die Anzahl der Plätze.
+"""
+
+
+@pytest.mark.parametrize("question", CODE_WISHES)
+def test_example_wishes_always_allow_an_own_example(tutor, fake_ollama, question):
+    add_files(tutor, {"notiz.md": JOIN_NOTES, "sort.md": SORT_NOTES, "java.md": JAVA_NOTES})
+    assert f'"**{OWN_EXAMPLE}:**"' in last_prompt(tutor, fake_ollama, question)
+
+
+def test_model_decides_about_other_wordings(tutor, fake_ollama):
+    add_files(tutor, {"java.md": JAVA_NOTES})
+    question = "Wie sieht der Konstruktor vom Igelhaus aus?"
+    assert "Der Nutzer will ein Beispiel" not in last_prompt(tutor, fake_ollama, question)
+    fake_ollama.wants_example = True
+    assert "Der Nutzer will ein Beispiel" in last_prompt(tutor, fake_ollama, question)
+
+
+DIAGRAM_ANSWER = (
+    "Die Klasse steht im Skript [4].\n\n```mermaid\nclassDiagram\n  class Igel\n  werte[1]\n```\n[4]"
+)
+
+
+def test_follow_up_changes_the_last_answer(tutor, fake_ollama):
+    add_files(tutor, {"klassen.md": CLASS_NOTES, "java.md": JAVA_NOTES})
+    history = [
+        {"role": "user", "content": "Zeige die Klasse Igel als Klassendiagramm"},
+        {"role": "assistant", "content": DIAGRAM_ANSWER},
+    ]
+    fake_ollama.topic = "Klassendiagramm Attribute Tier Igel"
+    fake_ollama.changes_answer = True
+    answer = tutor.rag.ask("Füll das Diagramm mit Demodaten", history)
+    assert "".join(answer.tokens) == fake_ollama.reply
+    assert answer.query == fake_ollama.topic
+    assert answer.sources[0].file == "klassen.md"
+    prompt = fake_ollama.chats[-1]["messages"][-1]
+    material = prompt["content"].split("<vorlage>")[1].split("</vorlage>")[0]
+    assert "class Igel" in material and "werte[1]" in material and "[4]" not in material
+    assert "Der Nutzer will ein Beispiel" in prompt["content"]
+
+    fake_ollama.topic = "Kuchenrezept"
+    tutor.settings.min_score = 0.9
+    assert tutor.rag.ask("Füll das Diagramm mit Demodaten", history).sources[0].file == "klassen.md"
+
+
+def test_new_question_after_an_answer_is_not_a_change(tutor, fake_ollama):
+    add_files(tutor, {"klassen.md": CLASS_NOTES})
+    history = [{"role": "user", "content": "Igel"}, {"role": "assistant", "content": DIAGRAM_ANSWER}]
+    fake_ollama.topic = "Was ist die Klasse Tier?"
+    assert "<vorlage>" not in last_prompt(tutor, fake_ollama, "Und das Tier?", history)
+
+
+PSEUDOCODE_SOLUTION = """1. Aufgabe (10 Punkte)
+Pseudocode: FÜR jeden Igel WENN gewicht größer max DANN max = gewicht ENDE WENN ENDE FÜR
+
+2. Aufgabe (10 Punkte)
+Normalisierung: Tabelle Igel mit GartenNr als Fremdschlüssel, Tabelle Garten mit Ort.
+"""
+GA1_SOLUTION = "GA1/2014 Sommer/Loesungen.txt"
+
+
+def many_tasks(topic: str) -> dict[str, str]:
+    return {
+        f"ap2/{year}-sommer/aufgaben.txt": f"1. Aufgabe (10 Punkte)\n{topic} {topic}: Zählen Sie {year} Igel.\n"
+        for year in range(2015, 2027)
+    }
+
+
+@pytest.mark.parametrize(
+    ("question", "topic"),
+    [
+        ("Hast du in den Lösungen Pseudocode-Beispiele?", "Pseudocode"),
+        ("Hast du in den Lösugen Pseudocode-Beispiele?", "Pseudocode"),
+        ("Zeige mir eine Musterlösung zu Normalisierung", "Normalisierung"),
+        ("Gibt es einen Lösungsvorschlag zur Normalisierung?", "Normalisierung"),
+    ],
+)
+def test_asking_for_solutions_uses_solution_pages(tutor, fake_ollama, question, topic):
+    add_files(tutor, many_tasks(topic) | {GA1_SOLUTION: PSEUDOCODE_SOLUTION})
+    answer = tutor.rag.ask(question)
+    assert "".join(answer.tokens) == fake_ollama.reply
+    solutions = [chunk for chunk in answer.sources if chunk.meta.kind == "loesung"]
+    assert any(chunk.file == GA1_SOLUTION and topic in chunk.text for chunk in solutions)
+    assert (
+        f"Lösungsseiten durchsucht: {len(solutions)} gefunden"
+        in fake_ollama.chats[-1]["messages"][-1]["content"]
+    )
+
+
+def test_half_of_the_sources_are_solutions(tutor, settings):
+    settings.top_k = 8
+    solutions = {
+        f"ap2/{year}-winter/loesungen.txt": f"1. Aufgabe (10 Punkte)\nPseudocode: anzahl ist {year}.\n"
+        for year in range(2015, 2027)
+    }
+    add_files(tutor, many_tasks("Pseudocode") | solutions)
+    kinds = [chunk.meta.kind for chunk in tutor.rag.ask("Zeige Lösungen mit Pseudocode").sources]
+    assert len(kinds) == 8
+    assert kinds.count("loesung") >= 4
+
+
+def test_model_learns_that_no_solution_was_found(tutor, fake_ollama):
+    add_files(tutor, many_tasks("Pseudocode"))
+    prompt = last_prompt(tutor, fake_ollama, "Wie ist die Lösung zum Pseudocode?")
+    assert "Lösungsseiten durchsucht: 0 gefunden" in prompt
+
+
+@pytest.mark.parametrize(
+    ("word", "expected"),
+    [
+        ("Musterlösungen", True),
+        ("Loesung", True),
+        ("Lösng", True),
+        ("Muterlösung", True),
+        ("Namensauflösung", False),
+        ("Löschung", False),
+    ],
+)
+def test_solution_words_and_typos(word, expected):
+    assert wants_solution(f"Erkläre die {word}") is expected
 
 
 def test_every_term_gets_its_own_code(tutor, fake_ollama):
@@ -199,23 +334,6 @@ def test_rules_separate_content_and_form():
     assert "nie wegen der gewünschten Darstellung" in ANSWER_SYSTEM
 
 
-live = pytest.mark.skipif(not os.environ.get("FIAE_LIVE_TESTS"), reason="braucht ein echtes Ollama")
-
-
-@pytest.fixture
-def live_tutor(settings):
-    settings.min_score = 0.3
-    settings.ollama_url = os.environ.get("OLLAMA_URL", settings.ollama_url)
-    return build_tutor(settings)
-
-
-def ask(tutor, question: str, thorough: bool) -> str:
-    *_, answer = tutor.rag.run(question, thorough=thorough)
-    text = "".join(answer.tokens)
-    print(text)
-    return text
-
-
 @live
 @pytest.mark.parametrize("thorough", [False, True])
 @pytest.mark.parametrize("with_solution", [False, True])
@@ -226,8 +344,55 @@ def test_live_join_example_is_supported_or_labelled(live_tutor, thorough, with_s
     answer = ask(live_tutor, JOIN_QUESTION, thorough)
     assert NO_ANSWER not in answer
     assert (OWN_EXAMPLE in answer) is not with_solution
+    assert NO_SOLUTION not in answer
     assert "Igel INNER JOIN Garten" in " ".join(answer.split()) or not with_solution
     assert "SELECT" in answer
+
+
+@live
+@pytest.mark.parametrize("thorough", [False, True])
+@pytest.mark.parametrize("question", CODE_WISHES)
+def test_live_example_wishes_get_code(live_tutor, question, thorough):
+    add_files(live_tutor, {"notiz.md": JOIN_NOTES, "sort.md": SORT_NOTES, "java.md": JAVA_NOTES})
+    answer = ask(live_tutor, question, thorough)
+    assert OWN_EXAMPLE in answer
+    assert "```" in answer.split(OWN_EXAMPLE)[1]
+    assert "```java" in answer or "Java" not in question
+    assert NO_SOLUTION not in answer and NO_ANSWER not in answer
+
+
+@live
+@pytest.mark.parametrize("thorough", [False, True])
+def test_live_class_diagram_basics_and_demo_data(live_tutor, thorough):
+    add_files(live_tutor, {"uml.md": UML_NOTES, "java.md": JAVA_NOTES})
+    question = "Zeige die Grundlagen eines Klassendiagramms als Diagramm"
+    answer = ask(live_tutor, question, thorough)
+    assert "classDiagram" in answer
+    assert not re.search(
+        r"class (?:Klasse|Beziehung|Assoziation|Vererbung|Komposition|Attribut|Methode)\b", answer
+    )
+
+    history = [{"role": "user", "content": question}, {"role": "assistant", "content": answer}]
+    *_, filled = live_tutor.rag.run("Füll das Diagramm mit Demodaten", history, thorough=thorough)
+    text = "".join(filled.tokens)
+    print(text)
+    assert OWN_EXAMPLE in text
+    diagram = text.split("```mermaid")[1].split("```")[0]
+    names = re.findall(r"class (\w+)", diagram)
+    assert re.search(r"^\s*-\s*\w+", diagram, re.MULTILINE)
+    assert any(re.search(rf"\+\s*{name}\(", diagram) for name in names)
+    assert len(re.findall(r"^\s*\+\s*\w+\(", diagram, re.MULTILINE)) >= 2
+    assert "keine Lösung" not in text and NO_ANSWER not in text
+
+
+@live
+@pytest.mark.parametrize("thorough", [False, True])
+def test_live_solution_questions(live_tutor, thorough):
+    add_files(live_tutor, many_tasks("Pseudocode") | {GA1_SOLUTION: PSEUDOCODE_SOLUTION})
+    answer = ask(live_tutor, "Hast du in den Lösungen Pseudocode-Beispiele?", thorough)
+    assert answer.startswith("Ja")
+    assert "ENDE WENN" in answer
+    assert NO_SOLUTION not in answer
 
 
 @live

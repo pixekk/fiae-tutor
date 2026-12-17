@@ -8,7 +8,7 @@ import re
 from collections.abc import Iterator
 
 from .intent import REFUSAL
-from .prompts import ANSWER_SYSTEM, GRADE_SYSTEM
+from .prompts import ANSWER_RULES, GRADE_SYSTEM
 
 # Ziel mit Schema (https:, data:), ohne Schema (//host) oder mit Zeichen-Tricks (&#104;ttps:, \/\/host).
 EXTERNAL_TARGET = r"\(\s*<?(?:[a-z][a-z0-9+.-]*:(?=\S)|//|&[#a-z]|\\)[^)]*\)?"
@@ -30,7 +30,7 @@ def collapse(text: str) -> str:
 
 
 def protected_fragments() -> list[str]:
-    lines = [collapse(line).removeprefix("- ") for line in (ANSWER_SYSTEM + "\n" + GRADE_SYSTEM).splitlines()]
+    lines = [collapse(line).removeprefix("- ") for line in (ANSWER_RULES + "\n" + GRADE_SYSTEM).splitlines()]
     return [line[:LEAK_LENGTH] for line in lines if len(line) >= LEAK_LENGTH]
 
 

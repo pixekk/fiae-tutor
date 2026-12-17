@@ -238,18 +238,19 @@ def test_unrelated_question_never_reaches_the_model(tutor, material, fake_ollama
         tutor.rag.ask("Kuchenrezept Schokolade")
     assert error.value.code == "no_sources"
     assert error.value.message == f"{NO_ANSWER} Formuliere die Frage konkreter."
-    assert fake_ollama.chats == []
+    assert len(fake_ollama.chats) == 1
+    assert "questions" in fake_ollama.chats[0]["format"]["properties"]
 
 
 def test_follow_up_is_rewritten_before_searching(tutor, material, fake_ollama):
     run_ingest(tutor)
-    fake_ollama.reply = "Wie viel Speicherplatz braucht eine Vollsicherung?"
+    fake_ollama.topic = "Wie viel Speicherplatz braucht eine Vollsicherung?"
     history = [
         {"role": "user", "content": "Was ist eine Vollsicherung?"},
         {"role": "assistant", "content": "..."},
     ]
     answer = tutor.rag.ask("Und wie viel Platz braucht das?", history)
-    assert answer.query == fake_ollama.reply
+    assert answer.query == fake_ollama.topic
     assert answer.sources[0].file == "Datensicherung.md"
 
 
@@ -259,7 +260,7 @@ HISTORY = [{"role": "user", "content": "Vollsicherung"}, {"role": "assistant", "
 def test_weak_rewrite_falls_back_to_the_original_question(tutor, material, fake_ollama, caplog):
     run_ingest(tutor)
     tutor.settings.min_score = 0.3
-    fake_ollama.reply = "Kuchenrezept Schokolade"
+    fake_ollama.topic = "Kuchenrezept Schokolade"
     answer = tutor.rag.ask("Router Switch Netzwerk", HISTORY)
     assert answer.query == "Kuchenrezept Schokolade"
     assert any("Router" in source.text for source in answer.sources)

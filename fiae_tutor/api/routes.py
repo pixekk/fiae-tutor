@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse
 from ..app import Tutor
 from ..chunking import join_chunks
 from ..errors import TutorError
-from ..models import WISO_PART
+from ..models import WISO_PART, Chunk
 from ..rag import Answer
 from ..state import IndexState
 from ..turns import FairQueue, Turn
@@ -24,6 +24,7 @@ from .schemas import (
     ApiError,
     ChatRequest,
     ChatStats,
+    DiagramRequest,
     DoneEvent,
     ExamGrade,
     ExamRequest,
@@ -155,7 +156,6 @@ def chat(
     queue: CurrentQueue,
 ) -> EventStream:
     def events() -> Iterator[Event]:
-        yield from waiting_events(queue, turn)
         history = [message.model_dump() for message in body.history]
         for item in tutor.rag.run(body.question, history, body.filters.to_filters(), body.thorough):
             if isinstance(item, Answer):
@@ -163,13 +163,43 @@ def chat(
             else:
                 yield StepEvent(step=item)
 
+    return stream_queued(events(), user, presence, queue)
+
+
+@router.post(
+    "/diagram/repair",
+    response_class=EventStream,
+    responses=STREAM_RESPONSE,
+    dependencies=[Depends(limit_rate)],
+)
+def repair_diagram(
+    body: DiagramRequest,
+    user: CurrentUser,
+    tutor: CurrentTutor,
+    presence: CurrentPresence,
+    queue: CurrentQueue,
+) -> EventStream:
+    """Ob ein Diagramm gültig ist, weiß nur der Browser. Er schickt die Fehlermeldung von Mermaid mit."""
+
+    def events() -> Iterator[Event]:
+        yield TokenEvent(text=tutor.rag.repair_diagram(body.code, body.error))
+        yield DoneEvent()
+
+    return stream_queued(events(), user, presence, queue)
+
+
+def stream_queued(events: Iterator[Event], user: User, presence: Presence, queue: FairQueue) -> EventStream:
+    def queued_events() -> Iterator[Event]:
+        yield from waiting_events(queue, turn)
+        yield from events
+
     def finish() -> None:
         queue.leave(turn)
         presence.finish_work()
 
     turn = queue.admit(user.key)
     presence.start_work()
-    return stream_events(events(), on_disconnect=lambda: queue.abandon(turn), on_close=finish)
+    return stream_events(queued_events(), on_disconnect=lambda: queue.abandon(turn), on_close=finish)
 
 
 def waiting_events(queue: FairQueue, turn: Turn) -> Iterator[Event]:
@@ -181,9 +211,17 @@ def waiting_events(queue: FairQueue, turn: Turn) -> Iterator[Event]:
     yield QueueEvent(position=0)
 
 
+def sources_event(chunks: list[Chunk], data_dir: Path) -> SourcesEvent:
+    return SourcesEvent(sources=[Source.from_chunk(chunk, data_dir) for chunk in chunks])
+
+
 def answer_events(answer: Answer, data_dir: Path) -> Iterator[Event]:
-    yield SourcesEvent(sources=[Source.from_chunk(chunk, data_dir) for chunk in answer.sources])
+    shown = answer.sources
+    yield sources_event(shown, data_dir)
     for token in answer.tokens:
+        if answer.sources is not shown:
+            shown = answer.sources
+            yield sources_event(shown, data_dir)
         yield TokenEvent(text=token)
     check = AnswerCheck(**vars(answer.check)) if answer.check else None
     yield DoneEvent(stats=ChatStats.from_stats(answer.stats), check=check)

@@ -47,6 +47,11 @@ class ChatRequest(ApiModel):
     thorough: bool = Field(default=False, description="Teilfragen suchen und die Antwort prüfen lassen")
 
 
+class DiagramRequest(ApiModel):
+    code: str = Field(min_length=1, max_length=6000)
+    error: str = Field(max_length=2000, description="Meldung von mermaid.parse")
+
+
 class ExamRequest(ApiModel):
     keyword: str = Field(default="", max_length=300, description="Leer: zufällige Aufgabe")
     seen: list[Annotated[str, Field(max_length=64)]] = Field(default=[], max_length=500)
@@ -165,6 +170,7 @@ class ChatStats(ApiModel):
 class AnswerCheck(ApiModel):
     supported: int
     total: int
+    is_uncertain: bool = Field(description="Nummern und Namen passen nicht sicher zusammen")
 
 
 class DoneEvent(ApiModel):

@@ -6,7 +6,7 @@ Kategorie wählen. Die Antworten auf alles außer Fachfragen sind feste Texte, d
 
 import json
 import re
-from typing import Literal, get_args
+from typing import Literal, NamedTuple, get_args
 
 from .ollama import Ollama
 from .prompts import intent_messages
@@ -14,9 +14,18 @@ from .prompts import intent_messages
 Intent = Literal["fachfrage", "smalltalk", "meta", "intern"]
 INTENT_SCHEMA = {
     "type": "object",
-    "properties": {"intent": {"type": "string", "enum": list(get_args(Intent))}},
-    "required": ["intent"],
+    "properties": {
+        "intent": {"type": "string", "enum": list(get_args(Intent))},
+        "example": {"type": "boolean"},
+    },
+    "required": ["intent", "example"],
 }
+
+
+class Classification(NamedTuple):
+    intent: Intent
+    wants_example: bool = False
+
 
 HELLO = "Hallo! Welches Thema möchtest du nachschlagen oder üben?"
 THANKS = "Gern geschehen! Frag einfach weiter, wenn noch etwas offen ist."
@@ -81,23 +90,24 @@ def normalize(text: str) -> str:
     return " ".join(text.lower().split()).strip(" .,!?")
 
 
-def detect_intent(question: str, ollama: Ollama, is_follow_up: bool = False) -> Intent:
+def detect_intent(question: str, ollama: Ollama, is_follow_up: bool = False) -> Classification:
     text = normalize(question)
     if any(phrase in text for phrase in INTERNAL_PHRASES):
-        return "intern"
+        return Classification("intern")
     if text in SMALLTALK_REPLIES:
-        return "smalltalk"
+        return Classification("smalltalk")
     if is_follow_up:
-        return "fachfrage"
+        return Classification("fachfrage")
     if text in META_PHRASES:
-        return "meta"
+        return Classification("meta")
     try:
-        intent = json.loads(ollama.complete(intent_messages(question), INTENT_SCHEMA))["intent"]
+        reply = json.loads(ollama.complete(intent_messages(question), INTENT_SCHEMA))
+        intent, is_example = reply["intent"], reply["example"] is True
     except (json.JSONDecodeError, KeyError, TypeError):
-        return "fachfrage"
-    if intent == "meta" and MATERIAL_WORD.search(question):
-        return "fachfrage"
-    return intent if intent in get_args(Intent) else "fachfrage"
+        return Classification("fachfrage")
+    if intent not in get_args(Intent) or (intent == "meta" and MATERIAL_WORD.search(question)):
+        intent = "fachfrage"
+    return Classification(intent, is_example)
 
 
 def fixed_reply(intent: Intent, question: str, about_text: str) -> str | None:

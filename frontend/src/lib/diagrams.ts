@@ -8,6 +8,34 @@ function loadLibrary(): Promise<Mermaid> {
   return library
 }
 
+const DIAGRAM_BLOCK = /^```mermaid[^\n]*\n([\s\S]*?)^```/gm
+
+async function findSyntaxError(code: string): Promise<string | null> {
+  const mermaid = await loadLibrary()
+  try {
+    await mermaid.parse(code)
+    return null
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error)
+  }
+}
+
+/** Lässt ungültige Diagramme je einmal korrigieren. Bleibt eins kaputt, steht es später als Text da. */
+export async function repairDiagrams(
+  text: string,
+  repair: (code: string, error: string) => Promise<string>,
+): Promise<string> {
+  let repaired = text
+  for (const [block, code] of text.matchAll(DIAGRAM_BLOCK)) {
+    const error = await findSyntaxError(code!)
+    if (!error) continue
+    const fixed = (await repair(code!, error)).trim()
+    if (await findSyntaxError(fixed)) continue
+    repaired = repaired.replace(block, () => `\`\`\`mermaid\n${fixed}\n\`\`\``)
+  }
+  return repaired
+}
+
 async function drawImage(source: string, isDark: boolean): Promise<HTMLButtonElement> {
   const mermaid = await loadLibrary()
   mermaid.initialize({

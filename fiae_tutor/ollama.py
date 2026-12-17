@@ -36,6 +36,11 @@ class TokenStats:
         self.eval_duration = event.get("eval_duration")
         self.prompt_eval_count = event.get("prompt_eval_count")
 
+    def add(self, other: "TokenStats") -> None:
+        self.eval_count = (self.eval_count or 0) + (other.eval_count or 0)
+        self.eval_duration = (self.eval_duration or 0) + (other.eval_duration or 0)
+        self.prompt_eval_count = max(self.prompt_eval_count or 0, other.prompt_eval_count or 0)
+
     @property
     def is_complete(self) -> bool:
         return bool(self.eval_count and self.eval_duration and self.prompt_eval_count)

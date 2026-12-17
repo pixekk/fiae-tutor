@@ -14,7 +14,7 @@ import snowballstemmer
 
 STOPWORDS = set(
     "aber alle als also am an auch auf aus bei bin bis bitte da damit dann das dass dem den der des die dies diese "
-    "dieser dieses doch du durch ein eine einem einen einer eines er es für gibt hat haben ich ihr im in ist ja "
+    "dieser dieses doch du durch ein eine einem einen einer eines er es für gibt habt hast hat haben ich ihr im in ist ja "
     "kann können man mein mir mit nach nicht noch nur ob oder sein sich sie sind so über um und uns unter vom von "
     "vor war warum was welche welcher welches wenn wer werden wie wieso wir wird wo zu zum zur zwischen".split()
 )

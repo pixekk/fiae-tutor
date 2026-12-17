@@ -13,6 +13,8 @@ import type {
   StreamEvent,
 } from './types'
 
+const MAX_ERROR_LENGTH = 2000
+
 export class ApiError extends Error {
   constructor(
     readonly code: string,
@@ -107,6 +109,14 @@ export const api = {
   health: async (): Promise<Health> => (await send('/health')).json(),
   source: async (id: string): Promise<SourceDetail> => (await send(`/sources/${id}`)).json(),
   chat: (body: ChatRequest, signal: AbortSignal) => streamPost('/chat', body, signal),
+  repairDiagram: async (code: string, error: string, signal: AbortSignal): Promise<string> => {
+    const body = { code, error: error.slice(0, MAX_ERROR_LENGTH) }
+    let repaired = ''
+    for await (const event of streamPost('/diagram/repair', body, signal)) {
+      if (event.type === 'token') repaired += event.text
+    }
+    return repaired
+  },
   nextTask: async (body: ExamRequest): Promise<ExamTask> => (await post('/exam/next', body)).json(),
   gradeAnswer: async (body: GradeRequest): Promise<ExamGrade> =>
     (await post('/exam/grade', body)).json(),

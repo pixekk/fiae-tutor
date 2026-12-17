@@ -21,7 +21,17 @@ from .store import VectorStore
 RRF_K = 60
 SOLUTION_SLOTS = 3
 EXAMPLE_SLOTS = 2
-EXAMPLE_WORD = re.compile(r"\b(?:(?:\w+-?)?beispiel\w*|zeig(?:e|st|t)?)\b", re.IGNORECASE)
+EXAMPLE_WORD = re.compile(r"-?beispiel\w*|\bzeig(?:e|st|t)?\b", re.IGNORECASE)
+CODE_WISH = re.compile(
+    r"\b(?:zeig|gib|gebe|schreib|erstell|brauch|möchte|will)\w*\b.*"
+    r"(?:code|programm|\bklasse|funktion|methode|abfrage|skript|algorithmus)\b",
+    re.IGNORECASE | re.DOTALL,
+)
+OWN_EXAMPLE_WORD = re.compile(r"beispiel|\bdemo|\b(?:aus|be)?füll|\bkonkret", re.IGNORECASE)
+SOLUTION_WORD = re.compile(
+    r"\b(?:mu\w{1,3}er-?|beispiel-?|prüfungs-?|aufgaben-?)?l(?:ö|oe|o)s{1,2}(?:unn?g|ugn?|nu?g)\w*",
+    re.IGNORECASE,
+)
 CODE = re.compile(
     r"(?i:\bselect\b[\s\S]+?\bfrom\b|\bjoin\s+\w+(?:\s+(?:as\s+)?\w+)?\s+on\b|\bcreate\s+table\b|\binsert\s+into\b)"
     r"|\bENDE (?:WENN|FÜR|SOLANGE)\b|\b(?:public|private|protected|class|def|function) \w+\s*[({<]|```"
@@ -141,12 +151,18 @@ class Retriever:
         filters = filters or Filters()
         solutions = replace(filters, kind="loesung")
         mode = self.settings.retrieval_mode
-        term = EXAMPLE_WORD.sub(" ", query)
+        term = topic_of(query)
         dense = self.store.search(vector, self.settings.candidates, solutions) if vector else []
+        dense = [hit for hit in dense if hit.score >= self.settings.min_score]
         keywords = self.search_keywords(term, self.settings.candidates, solutions) if mode != "dense" else []
         code = [hit for hit in self.search_keywords(term, len(self.chunks), filters) if is_code(hit.chunk)]
         chunks = [hit.chunk for hit in code + combine(dense, keywords, mode)]
         return sorted(chunks, key=lambda chunk: chunk.meta.kind != "loesung")
+
+    def solutions_of_matching_tasks(self, query: str, filters: Filters | None = None) -> list[Chunk]:
+        """Lösungen nennen das Thema oft nicht selbst. Es steht dann nur in der Aufgabe dazu."""
+        tasks = self.search_keywords(topic_of(query), len(self.chunks), filters or Filters())
+        return self.linked_solutions([hit.chunk for hit in tasks])
 
     def linked_solutions(self, chunks: list[Chunk]) -> list[Chunk]:
         """Die Lösungen zu den Aufgaben unter den Treffern: gleiche Prüfung, gleiche Aufgabennummer."""
@@ -183,11 +199,21 @@ def wants_example(question: str) -> bool:
     return bool(EXAMPLE_WORD.search(question))
 
 
+def wants_own_example(question: str) -> bool:
+    return bool(OWN_EXAMPLE_WORD.search(question) or CODE_WISH.search(question))
+
+
+def wants_solution(question: str) -> bool:
+    return bool(SOLUTION_WORD.search(question))
+
+
+def topic_of(question: str) -> str:
+    return EXAMPLE_WORD.sub(" ", SOLUTION_WORD.sub(" ", question))
+
+
 def code_examples(question: str, sources: list[Chunk]) -> list[int]:
-    """Nummern der Quellen mit Code, der ein Wort der Frage enthält. Leer, wenn kein Beispiel gewünscht ist."""
-    if "beispiel" not in question.lower():
-        return []
-    words = set(tokenize(EXAMPLE_WORD.sub(" ", question)))
+    """Nummern der Quellen mit Code, der ein Wort der Frage enthält."""
+    words = set(tokenize(topic_of(question)))
     return [
         number
         for number, chunk in enumerate(sources, start=1)

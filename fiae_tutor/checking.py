@@ -5,10 +5,12 @@ from dataclasses import dataclass
 
 from pydantic import BaseModel, ValidationError
 
+from .assignments import has_uncertain_assignments
 from .errors import TutorError
+from .knowledge import StandardTopic
 from .models import Chunk
 from .ollama import Ollama
-from .prompts import NO_IMAGES, OWN_EXAMPLE, check_messages
+from .prompts import GENERAL_KNOWLEDGE, MISSING_PART, NO_IMAGES, OWN_EXAMPLE, check_messages
 
 UNSUPPORTED = "*(nicht in den Unterlagen)*"
 FENCE = "```"
@@ -38,19 +40,25 @@ class Verdicts(BaseModel):
 class Part:
     text: str
     is_statement: bool
+    is_own: bool = False
 
 
 @dataclass(frozen=True)
 class CheckResult:
     supported: int
     total: int
+    is_uncertain: bool = False
 
 
-def check_answer(answer: str, sources: list[Chunk], ollama: Ollama) -> tuple[str, CheckResult]:
+def check_answer(
+    answer: str, sources: list[Chunk], ollama: Ollama, topics: list[StandardTopic] | None = None
+) -> tuple[str, CheckResult]:
     parts = split_parts(answer)
+    from_sources = "".join(part.text for part in parts if not part.is_own and FENCE not in part.text)
+    is_uncertain = has_uncertain_assignments(from_sources, sources, topics or [])
     statements = [part.text.strip() for part in parts if part.is_statement]
     if not statements:
-        return answer, CheckResult(0, 0)
+        return answer, CheckResult(0, 0, is_uncertain)
     reply = ollama.complete(check_messages(statements, sources), Verdicts.model_json_schema())
     try:
         verdicts = Verdicts.model_validate_json(reply).verdicts
@@ -71,7 +79,7 @@ def check_answer(answer: str, sources: list[Chunk], ollama: Ollama) -> tuple[str
         is_supported = number in supported and has_valid_citations(part.text, len(sources))
         supported_count += is_supported
         checked.append(part.text if is_supported else mark(part.text))
-    return "".join(checked), CheckResult(supported_count, number)
+    return "".join(checked), CheckResult(supported_count, number, is_uncertain)
 
 
 def has_valid_citations(text: str, source_count: int) -> bool:
@@ -91,20 +99,20 @@ def mark(text: str) -> str:
 
 
 def split_parts(answer: str) -> list[Part]:
-    return skip_own_examples(split_lines(answer))
+    return skip_own_content(split_lines(answer))
 
 
-def skip_own_examples(parts: list[Part]) -> list[Part]:
-    """Eigene Beispiele sind gekennzeichnet. Geprüft wird darin nur, was sich auf eine Quelle beruft."""
+def skip_own_content(parts: list[Part]) -> list[Part]:
+    """Eigene Beispiele und Allgemeinwissen sind gekennzeichnet. Geprüft wird darin nur, was sich auf eine Quelle beruft."""
     checked = []
     is_own = False
     for part in parts:
-        if OWN_EXAMPLE.lower() in part.text.lower():
+        if any(label.lower() in part.text.lower() for label in (OWN_EXAMPLE, GENERAL_KNOWLEDGE)):
             is_own = True
         elif HEADING.match(part.text):
             is_own = False
         is_exempt = is_own and (FENCE in part.text or not CITATION.search(part.text))
-        checked.append(Part(part.text, part.is_statement and not is_exempt))
+        checked.append(Part(part.text, part.is_statement and not is_exempt, is_exempt))
     return checked
 
 
@@ -144,4 +152,4 @@ def split_sentences(line: str) -> list[Part]:
 
 
 def is_claim(sentence: str) -> bool:
-    return sentence.strip() != NO_IMAGES and bool(re.search(r"[^\W\d_]", sentence))
+    return sentence.strip() not in (NO_IMAGES, MISSING_PART) and bool(re.search(r"[^\W\d_]", sentence))

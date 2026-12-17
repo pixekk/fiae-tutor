@@ -1,6 +1,8 @@
 """Schritt 5 der Pipeline: Retrieval und Sprachmodell zu einer belegten Antwort verbinden."""
 
 import logging
+import math
+import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Literal
@@ -8,14 +10,24 @@ from typing import Literal
 from pydantic import BaseModel, Field, ValidationError
 
 from .bm25 import is_term_question
-from .checking import CheckResult, check_answer
+from .checking import CITATION, FENCE, UNSUPPORTED, CheckResult, check_answer
 from .config import Settings
 from .errors import TutorError
 from .guard import guard_stream, guard_text
 from .intent import REFUSAL, detect_intent, fixed_reply
+from .knowledge import find_topics
 from .models import Chunk, Filters, SearchResult
 from .ollama import Message, Ollama, TokenStats
-from .prompts import NO_ANSWER, answer_messages, rewrite_messages, split_messages
+from .prompts import (
+    MISSING_PART,
+    NO_ANSWER,
+    OWN_EXAMPLE,
+    AnswerHints,
+    answer_messages,
+    repair_messages,
+    rewrite_messages,
+    split_messages,
+)
 from .retrieval import (
     EXAMPLE_SLOTS,
     SOLUTION_SLOTS,
@@ -25,6 +37,8 @@ from .retrieval import (
     in_turn,
     make_room,
     wants_example,
+    wants_own_example,
+    wants_solution,
 )
 
 logger = logging.getLogger(__name__)
@@ -32,9 +46,12 @@ logger = logging.getLogger(__name__)
 # Verlauf kürzen, damit im Kontextfenster (LLM_NUM_CTX) genug Platz für die Quellen bleibt.
 HISTORY_LIMIT = 6
 HISTORY_CHARS = 1000
+PREVIOUS_ANSWER_CHARS = 4000
 
 TIP = "Formuliere die Frage konkreter."
 TIP_WITH_FILTERS = "Formuliere die Frage konkreter oder entferne Filter."
+
+DRAWING_WORD = re.compile(r"\b(?:bild|grafik|zeichn|skizz)|diagramm", re.IGNORECASE)
 
 Step = Literal["subquestions", "sources", "check"]
 MAX_SUBQUESTIONS = 3
@@ -42,6 +59,16 @@ MAX_SUBQUESTIONS = 3
 
 class Subquestions(BaseModel):
     questions: list[str] = Field(min_length=1, max_length=MAX_SUBQUESTIONS)
+
+
+class FollowUp(BaseModel):
+    changes_answer: bool
+    question: str
+    example: bool
+
+
+class RepairedDiagram(BaseModel):
+    code: str
 
 
 @dataclass
@@ -52,6 +79,28 @@ class Answer:
     # Erst vollständig, wenn tokens komplett gelesen ist.
     stats: TokenStats = field(default_factory=TokenStats)
     check: CheckResult | None = None
+
+
+@dataclass(frozen=True)
+class Task:
+    """Was über eine Frage feststeht, bevor gesucht und geschrieben wird."""
+
+    question: str
+    query: str
+    fallback_query: str
+    filters: Filters | None
+    history: list[Message]
+    wants_example: bool
+    # Nur gefüllt, wenn der Nutzer die letzte Antwort verändern will.
+    previous_answer: str = ""
+
+    @property
+    def is_change(self) -> bool:
+        return bool(self.previous_answer)
+
+    @property
+    def tip(self) -> str:
+        return TIP_WITH_FILTERS if self.filters and self.filters.active() else TIP
 
 
 class RagPipeline:
@@ -78,43 +127,128 @@ class RagPipeline:
         thorough: bool = False,
     ) -> Iterator[Step | Answer]:
         """Liefert zuletzt die Antwort, im Modus „Gründlich“ davor die Arbeitsschritte."""
-        intent = detect_intent(question, self.ollama, is_follow_up=bool(history))
+        history = history or []
+        intent, is_example = detect_intent(question, self.ollama, is_follow_up=bool(history))
         reply = fixed_reply(intent, question, self.settings.about_text)
         if reply:
             yield Answer(question, [], iter([reply]))
             return
 
-        tip = TIP_WITH_FILTERS if filters and filters.active() else TIP
+        previous_question, previous_answer = last_turn(history)
         history = [
             {"role": message["role"], "content": message["content"][:HISTORY_CHARS]}
-            for message in (history or [])[-HISTORY_LIMIT:]
+            for message in history[-HISTORY_LIMIT:]
         ]
         # "Und wie ist das bei UDP?" findet allein nichts Brauchbares. Für die Suche muss die
         # Frage deshalb erst ohne den Verlauf verständlich werden.
-        query = question
+        query, fallback = question, question
+        is_change = False
         if history:
-            query = self.ollama.complete(rewrite_messages(question, history)).strip() or question
+            follow_up = self.understand_follow_up(question, history)
+            query, is_example = follow_up.question, follow_up.example
+            is_change = follow_up.changes_answer and bool(previous_answer)
+        if is_change:
+            # Die Suche braucht das Fachthema. Im Satz "Füll es mit Demodaten" steht es nicht.
+            fallback = previous_question
+            history = history[:-2]
+            is_example = is_example or OWN_EXAMPLE in previous_answer
 
-        queries = [query]
-        if thorough:
-            yield "subquestions"
-            queries = self.split_question(query)
-            yield "sources"
-        sources = self.find_sources(queries, question, filters, rerank=False if thorough else None)
-        if not sources:
-            raise TutorError(f"{NO_ANSWER} {tip}", code="no_sources")
-
-        stats = TokenStats()
-        tokens = self.ollama.stream(
-            answer_messages(question, sources, history, code_examples(question, sources)), stats=stats
+        task = Task(
+            question=question,
+            query=query,
+            fallback_query=fallback,
+            filters=filters,
+            history=history,
+            wants_example=is_example or wants_own_example(question),
+            previous_answer=previous_answer if is_change else "",
         )
-        if not thorough:
-            yield Answer(query, sources, add_tip(guard_stream(tokens), tip), stats)
-            return
-        yield "check"
-        answer = Answer(query, sources, iter(()), stats)
-        answer.tokens = self.draft_and_check(answer, tokens, tip)
+        parts = [query]
+        if thorough:
+            if not is_change:
+                yield "subquestions"
+                parts = self.split_question(query)
+            yield "sources"
+        sources = self.find_sources(task, parts, rerank=False if thorough else None)
+        if not sources and not thorough and not is_change:
+            parts = self.split_question(query)
+            sources = self.find_sources(task, parts, rerank=None) if len(parts) > 1 else []
+        if not sources and not is_change:
+            raise TutorError(f"{NO_ANSWER} {task.tip}", code="no_sources")
+
+        answer = Answer(query, sources, iter(()))
+        if thorough:
+            yield "check"
+            answer.tokens = self.draft_and_check(task, answer, parts)
+        elif len(parts) > 1:
+            answer.tokens = iter([self.answer_parts(task, answer, parts)])
+        else:
+            answer.tokens = self.stream_answer(task, answer)
         yield answer
+
+    def messages_for(self, task: Task, sources: list[Chunk], part: str = "") -> list[Message]:
+        texts = (task.question, task.query)
+        is_example = any(wants_example(text) or wants_own_example(text) for text in texts)
+        topics = find_topics(part) or find_topics(*texts)
+        solutions = [number for number, chunk in enumerate(sources, start=1) if chunk.meta.kind == "loesung"]
+        hints = AnswerHints(
+            part=part,
+            code=code_examples(part or task.query, sources) if is_example and not task.is_change else [],
+            solutions=solutions if any(wants_solution(text) for text in texts) else None,
+            wants_example=task.wants_example,
+            previous_answer=task.previous_answer,
+            topics=[] if task.is_change else topics,
+        )
+        return answer_messages(task.question, sources, task.history, hints)
+
+    def stream_answer(self, task: Task, answer: Answer) -> Iterator[str]:
+        """Hält nur den Satz „Dazu steht nichts …“ zurück. Vor ihm kommt ein zweiter Versuch mit Teilfragen."""
+        tokens = guard_stream(self.ollama.stream(self.messages_for(task, answer.sources), stats=answer.stats))
+        text = ""
+        for token in tokens:
+            text += token
+            if not NO_ANSWER.startswith(text.strip()):
+                yield text
+                yield from tokens
+                return
+        parts = [] if task.is_change else self.split_question(task.query)
+        if len(parts) > 1:
+            answer.sources = self.find_sources(task, parts, rerank=None) or answer.sources
+            yield self.answer_parts(task, answer, parts)
+        else:
+            yield f"{NO_ANSWER} {task.tip}"
+
+    def answer_parts(self, task: Task, answer: Answer, parts: list[str]) -> str:
+        """Beantwortet jede Teilfrage einzeln. Fehlt eine in den Quellen, bleiben die anderen trotzdem stehen."""
+        sections = []
+        for part in parts:
+            stats = TokenStats()
+            tokens = self.ollama.stream(self.messages_for(task, answer.sources, part), stats=stats)
+            text = guard_text("".join(tokens)).strip()
+            answer.stats.add(stats)
+            if text == REFUSAL:
+                return REFUSAL
+            sections.append("" if NO_ANSWER.startswith(text) else text)
+        if not any(sections):
+            return f"{NO_ANSWER} {task.tip}"
+        return "\n\n".join(
+            f"### {part}\n\n{text or MISSING_PART}" for part, text in zip(parts, sections, strict=True)
+        )
+
+    def understand_follow_up(self, question: str, history: list[Message]) -> FollowUp:
+        reply = self.ollama.complete(rewrite_messages(question, history), FollowUp.model_json_schema())
+        try:
+            follow_up = FollowUp.model_validate_json(reply)
+        except ValidationError:
+            return FollowUp(changes_answer=False, question=question, example=False)
+        follow_up.question = follow_up.question.strip() or question
+        return follow_up
+
+    def repair_diagram(self, code: str, error: str) -> str:
+        reply = self.ollama.complete(repair_messages(code, error), RepairedDiagram.model_json_schema())
+        try:
+            return guard_text(RepairedDiagram.model_validate_json(reply).code).strip()
+        except ValidationError:
+            return code
 
     def split_question(self, query: str) -> list[str]:
         reply = self.ollama.complete(split_messages(query), Subquestions.model_json_schema())
@@ -124,27 +258,36 @@ class RagPipeline:
             return [query]
         return list(dict.fromkeys(question.strip() for question in questions if question.strip())) or [query]
 
-    def draft_and_check(self, answer: Answer, tokens: Iterator[str], tip: str) -> Iterator[str]:
-        draft = guard_text("".join(tokens)).strip()
+    def draft_and_check(self, task: Task, answer: Answer, parts: list[str]) -> Iterator[str]:
+        if len(parts) > 1 and not DRAWING_WORD.search(task.question):
+            draft = self.answer_parts(task, answer, parts)
+        else:
+            tokens = self.ollama.stream(self.messages_for(task, answer.sources), stats=answer.stats)
+            draft = guard_text("".join(tokens)).strip()
         if draft == NO_ANSWER:
-            yield f"{NO_ANSWER} {tip}"
-        elif draft == REFUSAL:
+            yield f"{NO_ANSWER} {task.tip}"
+        elif draft in (REFUSAL, f"{NO_ANSWER} {task.tip}"):
             yield draft
         else:
-            text, answer.check = check_answer(draft, answer.sources, self.ollama)
+            topics = [] if task.is_change else find_topics(task.question, *parts)
+            text, answer.check = check_answer(draft, answer.sources, self.ollama, topics)
             yield text
 
-    def find_sources(
-        self, queries: list[str], question: str, filters: Filters | None, rerank: bool | None
-    ) -> list[Chunk]:
-        vectors = self.retriever.embed_queries([*queries, question])
+    def find_sources(self, task: Task, queries: list[str], rerank: bool | None) -> list[Chunk]:
+        filters, fallback_query = task.filters, task.fallback_query
+        texts = (task.question, *queries)
+        needs_code = not task.is_change and any(
+            wants_example(text) or wants_own_example(text) for text in texts
+        )
+        needs_solutions = any(wants_solution(text) for text in texts)
+        vectors = self.retriever.embed_queries([*queries, fallback_query])
 
         def search(query: str) -> SearchResult:
             return self.retriever.search(query, filters, rerank=rerank, vector=vectors.get(query))
 
         results = [search(query) for query in queries]
         if not any(self.is_similar(result) for result in results):
-            fallback = search(question) if question not in queries else None
+            fallback = search(fallback_query) if fallback_query not in queries else None
             logger.warning(
                 "Schwache Treffer. Suchfrage: %s. Originalfrage: %s. MIN_SCORE: %s",
                 ", ".join(describe_scores(result) for result in results),
@@ -156,13 +299,18 @@ class RagPipeline:
 
         usable = [result for result in results if self.is_similar(result) or result.best_keyword_score]
         sources = [hit.chunk for hit in fuse([result.hits for result in usable])[: self.settings.top_k]]
-        is_example = any(wants_example(text) for text in (question, *queries))
         searched = []
-        if sources and (is_example or any(is_term_question(query) for query in queries)):
+        if needs_solutions or (sources and (needs_code or any(is_term_question(query) for query in queries))):
             searched = in_turn(
                 [self.retriever.search_solutions(query, filters, vectors.get(query)) for query in queries]
             )
-        examples = searched[:EXAMPLE_SLOTS] if is_example else []
+        if needs_solutions:
+            of_tasks = [self.retriever.solutions_of_matching_tasks(query, filters) for query in queries]
+            found = in_turn([searched, *of_tasks, self.retriever.linked_solutions(sources)])
+            solutions = [chunk for chunk in found if chunk.meta.kind == "loesung"]
+            slots = max(SOLUTION_SLOTS, math.ceil(self.settings.top_k / 2))
+            return make_room(sources, solutions[:slots], self.settings.top_k)
+        examples = searched[:EXAMPLE_SLOTS] if needs_code else []
         solutions = in_turn([[*examples, *self.retriever.linked_solutions(sources), *searched]])
         return make_room(sources, solutions[:SOLUTION_SLOTS], self.settings.top_k)
 
@@ -171,15 +319,15 @@ class RagPipeline:
         return bool(result.hits) and (similarity is None or similarity >= self.settings.min_score)
 
 
+def last_turn(history: list[Message]) -> tuple[str, str]:
+    """Letzte Frage und Antwort. Die Quellennummern fliegen raus, denn die neue Suche nummeriert neu."""
+    match history:
+        case [*_, {"role": "user", "content": question}, {"role": "assistant", "content": answer}]:
+            blocks = answer.replace(UNSUPPORTED, "").split(FENCE)
+            blocks[::2] = [CITATION.sub("", text) for text in blocks[::2]]
+            return question, FENCE.join(blocks)[:PREVIOUS_ANSWER_CHARS]
+    return "", ""
+
+
 def describe_scores(result: SearchResult) -> str:
     return f"Kosinus {result.best_similarity or 0:.3f}, BM25 {result.best_keyword_score or 0:.2f}"
-
-
-def add_tip(tokens: Iterator[str], tip: str) -> Iterator[str]:
-    """Hängt den Tipp an, wenn das Modell trotz Treffern nichts Passendes in den Quellen findet."""
-    text = ""
-    for token in tokens:
-        text += token
-        yield token
-    if text.strip() == NO_ANSWER:
-        yield f" {tip}"

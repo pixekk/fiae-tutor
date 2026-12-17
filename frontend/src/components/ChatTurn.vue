@@ -60,8 +60,9 @@ async function showCitation(event: MouseEvent): Promise<void> {
         @click="showCitation"
       />
       <div class="text-muted mt-3 flex flex-wrap items-center gap-x-4 text-xs tabular-nums">
-        <p v-if="turn.check?.total">
-          Geprüft: {{ turn.check.supported }} von {{ turn.check.total }} Aussagen belegt
+        <p v-if="turn.check?.is_uncertain" class="text-yellow">Zuordnung unsicher</p>
+        <p v-else-if="turn.check?.total">
+          Wörtlich in den Quellen gefunden: {{ turn.check.supported }} von {{ turn.check.total }}
         </p>
         <p v-if="turn.stats" class="sm:hidden">{{ formatStats(turn.stats) }}</p>
         <button

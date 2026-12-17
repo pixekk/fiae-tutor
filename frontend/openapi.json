@@ -208,6 +208,56 @@
         }
       }
     },
+    "/api/diagram/repair": {
+      "post": {
+        "summary": "Repair Diagram",
+        "description": "Ob ein Diagramm gültig ist, weiß nur der Browser. Er schickt die Fehlermeldung von Mermaid mit.",
+        "operationId": "repair_diagram_api_diagram_repair_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiagramRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Server-Sent Events, je Zeile ein StreamEvent",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreamEvent",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client Error",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server Error",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/sources/{source_id}": {
       "get": {
         "summary": "Source",
@@ -491,12 +541,18 @@
           "total": {
             "type": "integer",
             "title": "Total"
+          },
+          "is_uncertain": {
+            "type": "boolean",
+            "title": "Is Uncertain",
+            "description": "Nummern und Namen passen nicht sicher zusammen"
           }
         },
         "type": "object",
         "required": [
           "supported",
-          "total"
+          "total",
+          "is_uncertain"
         ],
         "title": "AnswerCheck"
       },
@@ -611,6 +667,28 @@
           "prompt_eval_count"
         ],
         "title": "ChatStats"
+      },
+      "DiagramRequest": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 6000,
+            "minLength": 1,
+            "title": "Code"
+          },
+          "error": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Error",
+            "description": "Meldung von mermaid.parse"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "error"
+        ],
+        "title": "DiagramRequest"
       },
       "DoneEvent": {
         "properties": {

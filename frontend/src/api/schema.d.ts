@@ -95,6 +95,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/diagram/repair": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Repair Diagram
+         * @description Ob ein Diagramm gültig ist, weiß nur der Browser. Er schickt die Fehlermeldung von Mermaid mit.
+         */
+        post: operations["repair_diagram_api_diagram_repair_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sources/{source_id}": {
         parameters: {
             query?: never;
@@ -191,6 +211,11 @@ export interface components {
             supported: number;
             /** Total */
             total: number;
+            /**
+             * Is Uncertain
+             * @description Nummern und Namen passen nicht sicher zusammen
+             */
+            is_uncertain: boolean;
         };
         /** ApiError */
         ApiError: {
@@ -243,6 +268,16 @@ export interface components {
             eval_duration: number;
             /** Prompt Eval Count */
             prompt_eval_count: number;
+        };
+        /** DiagramRequest */
+        DiagramRequest: {
+            /** Code */
+            code: string;
+            /**
+             * Error
+             * @description Meldung von mermaid.parse
+             */
+            error: string;
         };
         /** DoneEvent */
         DoneEvent: {
@@ -744,6 +779,48 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ChatRequest"];
+            };
+        };
+        responses: {
+            /** @description Server-Sent Events, je Zeile ein StreamEvent */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["StreamEvent"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Server Error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    repair_diagram_api_diagram_repair_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiagramRequest"];
             };
         };
         responses: {

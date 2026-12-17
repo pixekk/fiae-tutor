@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { api, toApiError } from '@/api/client'
 import type { ChatRequest, SearchFilters } from '@/api/types'
 import { createId, deleteStoredChat, loadChats, newChat, storeChat, type Chat } from '@/lib/chats'
+import { repairDiagrams } from '@/lib/diagrams'
 import { readStored, userStorageKey, writeStored } from '@/lib/storage'
 import { useHealthStore } from './health'
 import { useSessionStore } from './session'
@@ -101,6 +102,7 @@ export const useChatStore = defineStore('chat', () => {
           turn.check = event.check
         }
       }
+      turn.answer = await withValidDiagrams(turn.answer, signal)
     } catch (error) {
       if (!signal.aborted) {
         const { message, retryAfter } = toApiError(error)
@@ -113,6 +115,14 @@ export const useChatStore = defineStore('chat', () => {
     } finally {
       if (activeId.value === id) activeId.value = null
       if (userKey && chats.value.includes(chat)) storeChat(userKey, chat)
+    }
+  }
+
+  async function withValidDiagrams(answer: string, signal: AbortSignal): Promise<string> {
+    try {
+      return await repairDiagrams(answer, (code, error) => api.repairDiagram(code, error, signal))
+    } catch {
+      return answer
     }
   }
 
