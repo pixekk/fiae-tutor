@@ -111,6 +111,7 @@ class ExamTask(ApiModel):
     text: str
     source: Source
     has_solution: bool
+    topics: list[str] = Field(description="Themen-Tags aus dem Ingest")
 
 
 class Solution(ApiModel):

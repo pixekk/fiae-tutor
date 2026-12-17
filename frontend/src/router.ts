@@ -13,6 +13,11 @@ export const router = createRouter({
     },
     { path: '/lernmodus', redirect: '/pruefungsmodus' },
     {
+      path: '/lernstand',
+      component: () => import('./views/ProgressView.vue'),
+      meta: { title: 'Lernstand' },
+    },
+    {
       path: '/lernkarten',
       component: () => import('./views/FlashcardsView.vue'),
       meta: { title: 'Lernkarten' },

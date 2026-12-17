@@ -237,3 +237,8 @@ def test_filter_options_include_wiso_and_topics(client):
         "berufe": ["fiae", "fisi"],
         "topics": ["oop"],
     }
+
+
+def test_task_names_its_topics(client):
+    body = {"filters": {"topic": "oop"}, "allow_without_solution": True}
+    assert client.post("/api/exam/next", json=body).json()["topics"] == ["oop"]

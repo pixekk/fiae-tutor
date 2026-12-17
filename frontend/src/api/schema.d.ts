@@ -313,6 +313,11 @@ export interface components {
             source: components["schemas"]["Source"];
             /** Has Solution */
             has_solution: boolean;
+            /**
+             * Topics
+             * @description Themen-Tags aus dem Ingest
+             */
+            topics: string[];
         };
         /** FilterOptions */
         FilterOptions: {

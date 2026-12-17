@@ -23,7 +23,6 @@ const isCode = ref(false)
 const hasEmptyAnswer = ref(false)
 const isSolutionOpen = ref(false)
 
-const isBusy = computed(() => exam.status === 'drawing' || exam.status === 'grading')
 const drawLabel = computed(() => (exam.task ? 'Andere Aufgabe ziehen' : 'Aufgabe ziehen'))
 
 watch(
@@ -74,7 +73,7 @@ async function deepen(): Promise<void> {
               class="btn-send"
               :aria-label="drawLabel"
               :title="drawLabel"
-              :disabled="isBusy || !health.isOnline"
+              :disabled="exam.isBusy || !health.isOnline"
             >
               <LoaderCircle v-if="exam.status === 'drawing'" class="size-[18px] animate-spin" />
               <RefreshCw v-else-if="exam.task" class="size-[18px]" />
@@ -86,6 +85,13 @@ async function deepen(): Promise<void> {
             <label class="flex min-h-11 items-center gap-2">
               <input v-model="exam.allowWithoutSolution" type="checkbox" class="size-4" />
               Auch Aufgaben ohne Lösung
+            </label>
+            <label
+              class="flex min-h-11 items-center gap-2"
+              title="Zieht bevorzugt aus deinen schwächsten Themen, solange kein Stichwort und kein Thema gewählt ist"
+            >
+              <input v-model="exam.isPracticingWeaknesses" type="checkbox" class="size-4" />
+              Schwächen üben
             </label>
             <label class="flex min-h-11 items-center gap-2">
               <input v-model="exam.hasTimer" type="checkbox" class="size-4" />
@@ -163,7 +169,7 @@ async function deepen(): Promise<void> {
               type="submit"
               class="btn gap-2"
               :class="exam.status === 'graded' ? 'btn-plain' : 'btn-primary'"
-              :disabled="isBusy || !health.isOnline"
+              :disabled="exam.isBusy || !health.isOnline"
             >
               <LoaderCircle v-if="exam.status === 'grading'" class="size-[18px] animate-spin" />
               {{ exam.status === 'graded' ? 'Neu bewerten' : 'Bewerten' }}
@@ -208,7 +214,7 @@ async function deepen(): Promise<void> {
             <button
               type="button"
               class="btn btn-primary"
-              :disabled="isBusy || !health.isOnline"
+              :disabled="exam.isBusy || !health.isOnline"
               @click="draw"
             >
               Nächste Aufgabe

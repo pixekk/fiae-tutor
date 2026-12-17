@@ -1,23 +1,16 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { topicLabel } from '@/lib/topics'
 import { useSessionStore } from '@/stores/session'
 
 defineProps<{ withTopic?: boolean }>()
 const topic = defineModel<string | null>('topic', { default: null })
-
-const ABBREVIATIONS = ['sql', 'oop', 'uml']
 
 const store = useSessionStore()
 const hasFilters = computed(() => {
   const { berufe, parts, years } = store.options
   return berufe.length + parts.length + years.length > 0
 })
-
-function topicLabel(name: string): string {
-  return ABBREVIATIONS.includes(name)
-    ? name.toUpperCase()
-    : name.charAt(0).toUpperCase() + name.slice(1)
-}
 </script>
 
 <template>

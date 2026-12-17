@@ -229,6 +229,7 @@ def next_exam_task(
         text=task.text,
         source=Source.from_chunk(task.chunks[0], tutor.settings.data_dir),
         has_solution=bool(task.solution),
+        topics=task.chunks[0].meta.topics,
     )
 
 

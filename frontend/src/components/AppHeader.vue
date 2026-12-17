@@ -26,6 +26,7 @@ const LOGOUT_URL = '/cdn-cgi/access/logout'
       >
         <RouterLink class="tab" to="/">Fragen</RouterLink>
         <RouterLink class="tab" to="/pruefungsmodus">Prüfungsmodus</RouterLink>
+        <RouterLink class="tab" to="/lernstand">Lernstand</RouterLink>
         <RouterLink class="tab" to="/lernkarten">Lernkarten</RouterLink>
         <RouterLink v-if="store.session.is_admin" class="tab" to="/dokumente">Dokumente</RouterLink>
       </nav>

@@ -784,6 +784,14 @@
           "has_solution": {
             "type": "boolean",
             "title": "Has Solution"
+          },
+          "topics": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Topics",
+            "description": "Themen-Tags aus dem Ingest"
           }
         },
         "type": "object",
@@ -791,7 +799,8 @@
           "id",
           "text",
           "source",
-          "has_solution"
+          "has_solution",
+          "topics"
         ],
         "title": "ExamTask"
       },
