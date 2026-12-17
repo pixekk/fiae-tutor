@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 
 from ..app import Tutor
 from ..errors import TutorError
+from ..turns import FairQueue
 from .auth import Authenticator
 from .jobs import IngestJob
 from .presence import Presence
@@ -22,7 +23,9 @@ STATUS_CODES = {
     "index_empty": 409,
     "index_outdated": 409,
     "ingest_running": 409,
+    "request_running": 409,
     "rate_limited": 429,
+    "queue_full": 429,
     "model_error": 502,
     "model_missing": 503,
     "model_offline": 503,
@@ -37,7 +40,8 @@ def create_api(tutor: Tutor, authenticator: Authenticator | None = None) -> Fast
     api.state.authenticator = authenticator or Authenticator(tutor.settings)
     api.state.rate_limiter = RateLimiter(tutor.settings.rate_limit_per_minute)
     api.state.presence = Presence()
-    api.state.ingest_job = IngestJob(tutor)
+    api.state.queue = FairQueue(tutor.settings.max_waiting_requests)
+    api.state.ingest_job = IngestJob(tutor, api.state.queue)
     api.include_router(router)
 
     @api.exception_handler(TutorError)

@@ -1,6 +1,7 @@
 """Alle Endpunkte. Sie prüfen Nutzer und Eingaben, die eigentliche Arbeit macht die Pipeline."""
 
 from collections.abc import Callable, Iterator
+from contextlib import nullcontext
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
@@ -11,6 +12,7 @@ from ..errors import TutorError
 from ..models import WISO_PART
 from ..rag import Answer
 from ..state import IndexState
+from ..turns import FairQueue, Turn
 from .auth import User
 from .presence import Presence
 from .schemas import (
@@ -29,6 +31,7 @@ from .schemas import (
     IngestRequest,
     IngestStatus,
     PresenceCount,
+    QueueEvent,
     ServiceHealth,
     Session,
     Solution,
@@ -40,6 +43,8 @@ from .schemas import (
     TokenEvent,
 )
 from .stream import Event, EventStream, stream_events
+
+QUEUE_UPDATE_SECONDS = 1
 
 router = APIRouter(prefix="/api", responses={"4XX": {"model": ApiError}, "5XX": {"model": ApiError}})
 STREAM_RESPONSE = {200: {"model": StreamEvent, "description": "Server-Sent Events, je Zeile ein StreamEvent"}}
@@ -57,6 +62,11 @@ def get_presence(request: Request) -> Presence:
     return request.app.state.presence
 
 
+def get_queue(request: Request) -> FairQueue:
+    return request.app.state.queue
+
+
+CurrentQueue = Annotated[FairQueue, Depends(get_queue)]
 CurrentPresence = Annotated[Presence, Depends(get_presence)]
 CurrentTutor = Annotated[Tutor, Depends(get_tutor)]
 CurrentUser = Annotated[User, Depends(get_user)]
@@ -123,8 +133,15 @@ def filter_options(tutor: CurrentTutor) -> FilterOptions:
 @router.post(
     "/chat", response_class=EventStream, responses=STREAM_RESPONSE, dependencies=[Depends(limit_rate)]
 )
-def chat(body: ChatRequest, tutor: CurrentTutor, presence: CurrentPresence) -> EventStream:
+def chat(
+    body: ChatRequest,
+    user: CurrentUser,
+    tutor: CurrentTutor,
+    presence: CurrentPresence,
+    queue: CurrentQueue,
+) -> EventStream:
     def events() -> Iterator[Event]:
+        yield from waiting_events(queue, turn)
         history = [message.model_dump() for message in body.history]
         for item in tutor.rag.run(body.question, history, body.filters.to_filters(), body.thorough):
             if isinstance(item, Answer):
@@ -132,8 +149,22 @@ def chat(body: ChatRequest, tutor: CurrentTutor, presence: CurrentPresence) -> E
             else:
                 yield StepEvent(step=item)
 
+    def finish() -> None:
+        queue.leave(turn)
+        presence.finish_work()
+
+    turn = queue.admit(user.key)
     presence.start_work()
-    return stream_events(events(), on_close=presence.finish_work)
+    return stream_events(events(), on_close=finish)
+
+
+def waiting_events(queue: FairQueue, turn: Turn) -> Iterator[Event]:
+    if turn.ready.is_set():
+        return
+    while not turn.ready.is_set():
+        yield QueueEvent(position=queue.position(turn))
+        turn.ready.wait(QUEUE_UPDATE_SECONDS)
+    yield QueueEvent(position=0)
 
 
 def answer_events(answer: Answer) -> Iterator[Event]:
@@ -153,8 +184,15 @@ def source(source_id: str, tutor: CurrentTutor) -> SourceDetail:
 
 
 @router.post("/exam/next", dependencies=[Depends(limit_rate)])
-def next_exam_task(body: ExamRequest, tutor: CurrentTutor, presence: CurrentPresence) -> ExamTask:
-    with presence.working():
+def next_exam_task(
+    body: ExamRequest,
+    user: CurrentUser,
+    tutor: CurrentTutor,
+    presence: CurrentPresence,
+    queue: CurrentQueue,
+) -> ExamTask:
+    needs_model = bool(body.keyword.strip())
+    with presence.working(), queue.wait_for(queue.admit(user.key)) if needs_model else nullcontext():
         task = tutor.quiz.draw(
             body.keyword.strip(), body.filters.to_filters(), body.seen, body.allow_without_solution
         )
@@ -167,9 +205,15 @@ def next_exam_task(body: ExamRequest, tutor: CurrentTutor, presence: CurrentPres
 
 
 @router.post("/exam/grade", dependencies=[Depends(limit_rate)])
-def grade_exam_answer(body: GradeRequest, tutor: CurrentTutor, presence: CurrentPresence) -> ExamGrade:
+def grade_exam_answer(
+    body: GradeRequest,
+    user: CurrentUser,
+    tutor: CurrentTutor,
+    presence: CurrentPresence,
+    queue: CurrentQueue,
+) -> ExamGrade:
     task = tutor.quiz.get(body.task_id)
-    with presence.working():
+    with presence.working(), queue.wait_for(queue.admit(user.key)):
         grade = tutor.quiz.grade(task, body.answer)
     solution = None
     if task.solution:

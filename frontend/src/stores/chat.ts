@@ -18,6 +18,7 @@ export interface Turn {
   stats?: ChatStats | null
   thorough?: boolean
   step?: Step
+  position?: number
   check?: AnswerCheck | null
 }
 
@@ -60,6 +61,7 @@ export const useChatStore = defineStore('chat', () => {
       for await (const event of api.chat(body, signal)) {
         if (event.type === 'sources') turn.sources = event.sources
         if (event.type === 'token') turn.answer += event.text
+        if (event.type === 'queue') turn.position = event.position
         if (event.type === 'step') turn.step = event.step
         if (event.type === 'done') {
           turn.stats = event.stats

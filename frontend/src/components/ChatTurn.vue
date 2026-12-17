@@ -43,7 +43,10 @@ async function showCitation(event: MouseEvent): Promise<void> {
       >
         {{ turn.question }}
       </h2>
-      <ThoroughSteps v-if="isActive && !turn.answer && turn.step" :step="turn.step" />
+      <p v-if="isActive && turn.position" class="text-muted" role="status">
+        Du bist Nummer {{ turn.position }} in der Warteschlange
+      </p>
+      <ThoroughSteps v-else-if="isActive && !turn.answer && turn.step" :step="turn.step" />
       <p v-else-if="isActive && !turn.answer" class="searching text-muted" role="status">
         {{ turn.sources.length ? 'Schreibt die Antwort' : 'Sucht in den Unterlagen' }}
       </p>

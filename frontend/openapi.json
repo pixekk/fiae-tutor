@@ -984,6 +984,27 @@
         ],
         "title": "PresenceCount"
       },
+      "QueueEvent": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "queue",
+            "title": "Type",
+            "default": "queue"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position",
+            "description": "1: als Nächstes dran, 0: das Warten ist vorbei"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "position"
+        ],
+        "title": "QueueEvent"
+      },
       "SearchFilters": {
         "properties": {
           "part": {
@@ -1316,6 +1337,9 @@
           "event": {
             "oneOf": [
               {
+                "$ref": "#/components/schemas/QueueEvent"
+              },
+              {
                 "$ref": "#/components/schemas/StepEvent"
               },
               {
@@ -1337,6 +1361,7 @@
               "mapping": {
                 "done": "#/components/schemas/DoneEvent",
                 "error": "#/components/schemas/ErrorEvent",
+                "queue": "#/components/schemas/QueueEvent",
                 "sources": "#/components/schemas/SourcesEvent",
                 "step": "#/components/schemas/StepEvent",
                 "token": "#/components/schemas/TokenEvent"

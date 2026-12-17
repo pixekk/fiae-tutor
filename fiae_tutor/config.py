@@ -53,6 +53,7 @@ class Settings(BaseSettings):
 
     admin_email: str = ""
     rate_limit_per_minute: int = Field(10, ge=1)
+    max_waiting_requests: int = Field(8, ge=0)
     cf_access_team_domain: str = ""
     cf_access_aud: str = ""
 

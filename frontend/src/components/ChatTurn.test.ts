@@ -17,6 +17,12 @@ describe('ChatTurn', () => {
     expect(view.get('[aria-current="step"]').text()).toBe('2. Quellen sammeln')
   })
 
+  it('zeigt die Position, solange die Frage wartet', () => {
+    expect(show({ position: 2 }).text()).toContain('Du bist Nummer 2 in der Warteschlange')
+    expect(show({ position: 0 }).text()).toContain('Sucht in den Unterlagen')
+    expect(show({ position: 2, error: 'Abgebrochen.' }, false).text()).not.toContain('Nummer')
+  })
+
   it('nennt nach der Prüfung die belegten Aussagen', () => {
     const view = show({ answer: 'Antwort', check: { supported: 3, total: 4 } }, false)
     expect(view.text()).toContain('Geprüft: 3 von 4 Aussagen belegt')

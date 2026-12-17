@@ -121,6 +121,11 @@ class ExamGrade(ApiModel, Grade):
     solution: Solution | None
 
 
+class QueueEvent(ApiModel):
+    type: Literal["queue"] = "queue"
+    position: int = Field(description="1: als Nächstes dran, 0: das Warten ist vorbei")
+
+
 class StepEvent(ApiModel):
     type: Literal["step"] = "step"
     step: Step
@@ -167,7 +172,8 @@ class StreamEvent(ApiModel):
     """Ein Ereignis im SSE-Strom. type sagt, welche Felder folgen."""
 
     event: Annotated[
-        StepEvent | SourcesEvent | TokenEvent | ErrorEvent | DoneEvent, Field(discriminator="type")
+        QueueEvent | StepEvent | SourcesEvent | TokenEvent | ErrorEvent | DoneEvent,
+        Field(discriminator="type"),
     ]
 
 

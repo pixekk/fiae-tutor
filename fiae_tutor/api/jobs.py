@@ -7,14 +7,16 @@ from datetime import UTC, datetime
 from ..app import Tutor
 from ..errors import TutorError, describe_safely
 from ..ingest import ingest
+from ..turns import FairQueue, QueuedOllama
 from .schemas import IngestRun
 
 logger = logging.getLogger(__name__)
 
 
 class IngestJob:
-    def __init__(self, tutor: Tutor):
+    def __init__(self, tutor: Tutor, queue: FairQueue):
         self.tutor = tutor
+        self.queue = queue
         self.run = IngestRun()
         self.lock = threading.Lock()
 
@@ -30,7 +32,8 @@ class IngestJob:
             run.message = " ".join(message.split())
 
         try:
-            report = ingest(self.tutor.settings, self.tutor.store, self.tutor.ollama, force, log)
+            ollama = QueuedOllama(self.tutor.ollama, self.queue, user="ingest")
+            report = ingest(self.tutor.settings, self.tutor.store, ollama, force, log)
             run.processed = len(report.processed)
             run.unchanged = len(report.unchanged)
             run.removed = len(report.removed)

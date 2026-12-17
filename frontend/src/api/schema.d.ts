@@ -390,6 +390,19 @@ export interface components {
             /** Busy */
             busy: number;
         };
+        /** QueueEvent */
+        QueueEvent: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "queue";
+            /**
+             * Position
+             * @description 1: als Nächstes dran, 0: das Warten ist vorbei
+             */
+            position: number;
+        };
         /** SearchFilters */
         SearchFilters: {
             /** Part */
@@ -491,7 +504,7 @@ export interface components {
          */
         StreamEvent: {
             /** Event */
-            event: components["schemas"]["StepEvent"] | components["schemas"]["SourcesEvent"] | components["schemas"]["TokenEvent"] | components["schemas"]["ErrorEvent"] | components["schemas"]["DoneEvent"];
+            event: components["schemas"]["QueueEvent"] | components["schemas"]["StepEvent"] | components["schemas"]["SourcesEvent"] | components["schemas"]["TokenEvent"] | components["schemas"]["ErrorEvent"] | components["schemas"]["DoneEvent"];
         };
         /** TokenEvent */
         TokenEvent: {
