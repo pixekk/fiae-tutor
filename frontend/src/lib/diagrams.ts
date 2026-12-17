@@ -8,7 +8,7 @@ function loadLibrary(): Promise<Mermaid> {
   return library
 }
 
-async function drawImage(source: string, isDark: boolean): Promise<HTMLImageElement> {
+async function drawImage(source: string, isDark: boolean): Promise<HTMLButtonElement> {
   const mermaid = await loadLibrary()
   mermaid.initialize({
     startOnLoad: false,
@@ -18,13 +18,18 @@ async function drawImage(source: string, isDark: boolean): Promise<HTMLImageElem
     theme: isDark ? 'dark' : 'default',
     fontFamily: 'Arial, sans-serif',
   })
-  const { svg, width } = await mermaid.render(`diagram-${++renderCount}`, source)
+  const { svg, width, height } = await mermaid.render(`diagram-${++renderCount}`, source)
   const image = document.createElement('img')
-  image.className = 'diagram'
   image.alt = 'Diagramm, die Textfassung zeigt der Knopf „Text“'
   image.width = Math.ceil(width)
+  image.height = Math.ceil(height)
   image.src = `data:image/svg+xml,${encodeURIComponent(svg)}`
-  return image
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.className = 'diagram'
+  button.title = 'Diagramm vergrößern'
+  button.append(image)
+  return button
 }
 
 export async function renderDiagrams(container: HTMLElement, isDark: boolean): Promise<void> {

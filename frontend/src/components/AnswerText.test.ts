@@ -29,6 +29,35 @@ describe('AnswerText', () => {
     expect(view.get('[data-show=text]').attributes('aria-pressed')).toBe('true')
   }, 20_000)
 
+  it('öffnet das Diagramm per Klick groß und schließt es wieder', async () => {
+    HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {
+      this.open = true
+    })
+    HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
+      this.open = false
+      this.dispatchEvent(new Event('close'))
+    })
+    const view = show('flowchart TD\n  A["Igel"] --> B["Laub"]')
+    await svgOf(view)
+    const preview = view.get('.diagram img')
+    await preview.trigger('click')
+    const dialog = view.get('dialog')
+    expect((dialog.element as HTMLDialogElement).open).toBe(true)
+    expect(dialog.get('img').attributes('src')).toBe(preview.attributes('src'))
+    expect(Number(dialog.get('img').attributes('width'))).toBeGreaterThan(
+      Number(preview.attributes('width')),
+    )
+
+    await dialog.get('img').trigger('click')
+    expect(view.find('dialog').exists()).toBe(true)
+    await dialog.trigger('click')
+    expect(view.find('dialog').exists()).toBe(false)
+
+    await preview.trigger('click')
+    await view.get('[aria-label="Schließen"]').trigger('click')
+    expect(view.find('dialog').exists()).toBe(false)
+  }, 20_000)
+
   it('lässt kaputte Syntax als Text stehen', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     const view = show('flowchart TD\n  A[[[ --> ???')

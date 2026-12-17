@@ -368,8 +368,13 @@
   .diagram {
     display: none;
     max-width: 100%;
-    height: auto;
     margin-inline: auto;
+    cursor: zoom-in;
+  }
+
+  .diagram img {
+    max-width: 100%;
+    height: auto;
   }
 
   [data-view='diagram'] {
