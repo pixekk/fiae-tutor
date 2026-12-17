@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { ChevronDown } from '@lucide/vue'
+import { ChevronDown, ExternalLink } from '@lucide/vue'
 import { computed, ref, useId, watch } from 'vue'
 import { api, toApiError } from '@/api/client'
 import type { Source, SourceDetail } from '@/api/types'
+import { examLabel, originalUrl, placeLabel } from '@/lib/sources'
 
 const props = withDefaults(defineProps<{ source: Source; number?: number; isCited?: boolean }>(), {
   number: undefined,
@@ -14,8 +15,10 @@ const detail = ref<SourceDetail | null>(null)
 const error = ref<string | null>(null)
 const previewId = useId()
 
-const fileName = computed(() => props.source.file.split('/').at(-1))
-const folder = computed(() => props.source.file.split('/').slice(0, -1).join(', '))
+const fileName = computed(() => props.source.file.split('/').at(-1)!)
+const exam = computed(() => examLabel(props.source))
+const place = computed(() => placeLabel(props.source))
+const hasOriginal = computed(() => (detail.value ?? props.source).has_original)
 
 watch(
   isOpen,
@@ -33,11 +36,10 @@ watch(
 </script>
 
 <template>
-  <div class="text-[0.9rem] leading-snug">
+  <div class="card text-[0.9rem] leading-snug" :class="{ 'is-cited': isCited, 'is-open': isOpen }">
     <button
       type="button"
       class="chip"
-      :class="{ 'is-cited': isCited }"
       :aria-expanded="isOpen"
       :aria-controls="previewId"
       @click="isOpen = !isOpen"
@@ -46,11 +48,9 @@ watch(
         {{ number }}<span class="sr-only">{{ isCited ? ', zitiert' : ', nicht zitiert' }}</span>
       </span>
       <span class="min-w-0 flex-1 text-left">
-        <span class="block font-semibold break-words">
-          {{ fileName }}<template v-if="source.page">, Seite {{ source.page }}</template
-          ><template v-if="source.beruf"> ({{ source.beruf.toUpperCase() }})</template>
-        </span>
-        <span v-if="folder" class="text-muted block">{{ folder }}</span>
+        <span class="block font-semibold break-words">{{ exam || fileName }}</span>
+        <span v-if="place" class="block">{{ place }}</span>
+        <span v-if="exam" class="text-muted block break-words">{{ fileName }}</span>
       </span>
       <ChevronDown
         class="text-muted size-5 shrink-0 transition-transform duration-200"
@@ -68,6 +68,21 @@ watch(
         ></p>
       </div>
     </div>
+    <p class="px-3 pb-1.5">
+      <a
+        v-if="hasOriginal"
+        :href="originalUrl(source)"
+        target="_blank"
+        rel="noopener"
+        class="text-accent inline-flex min-h-8 items-center gap-1.5 underline-offset-4 hover:underline"
+      >
+        <ExternalLink class="size-4" aria-hidden="true" />
+        Original öffnen
+      </a>
+      <span v-else class="text-muted inline-flex min-h-8 items-center">
+        Original nicht verfügbar
+      </span>
+    </p>
   </div>
 </template>
 
@@ -78,8 +93,11 @@ watch(
   gap: 0.6rem;
   width: 100%;
   min-height: 2.75rem;
-  padding: 0.6rem 0.75rem;
-  border: 1px solid transparent;
+  padding: 0.6rem 0.75rem 0.25rem;
+}
+
+.card {
+  border: 1px solid var(--line);
   border-radius: 0.625rem;
   color: var(--muted);
   transition:
@@ -88,7 +106,7 @@ watch(
     color 200ms;
 }
 
-.chip.is-cited {
+.card.is-cited {
   border-color: color-mix(in oklab, var(--accent) 40%, var(--line));
   background: var(--raised);
   color: var(--ink);
@@ -112,8 +130,8 @@ watch(
   color: var(--accent);
 }
 
-.chip:hover,
-.chip[aria-expanded='true'] {
+.card:hover,
+.card.is-open {
   border-color: var(--accent);
 }
 

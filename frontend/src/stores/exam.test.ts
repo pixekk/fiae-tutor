@@ -3,10 +3,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { api, ApiError } from '@/api/client'
 import type { ExamGrade, ExamTask } from '@/api/types'
+import { createSource } from '@/test/fixtures'
 import { useExamStore } from './exam'
 
 const filters = { part: null, year: null, beruf: null }
-const source = { id: 'a', file: 'igel.txt', page: null, beruf: null, label: 'igel.txt' }
+const source = createSource()
 
 function task(id: string): ExamTask {
   return { id, text: 'Erfundene Aufgabe', source, has_solution: true }

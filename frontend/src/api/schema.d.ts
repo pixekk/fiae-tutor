@@ -112,6 +112,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/documents/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Document */
+        get: operations["document_api_documents__name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/exam/next": {
         parameters: {
             query?: never;
@@ -449,6 +466,21 @@ export interface components {
             beruf: ("fiae" | "fisi" | "fitse" | "ik" | "sk") | null;
             /** Label */
             label: string;
+            /** Kind */
+            kind: string;
+            /** Part */
+            part: string | null;
+            /** Year */
+            year: number | null;
+            /** Season */
+            season: string | null;
+            /** Task */
+            task: number | null;
+            /**
+             * Has Original
+             * @description Die Datei lässt sich über /api/documents öffnen
+             */
+            has_original: boolean;
         };
         /** SourceDetail */
         SourceDetail: {
@@ -462,10 +494,6 @@ export interface components {
             beruf: ("fiae" | "fisi" | "fitse" | "ik" | "sk") | null;
             /** Label */
             label: string;
-            /** Title */
-            title: string;
-            /** Text */
-            text: string;
             /** Kind */
             kind: string;
             /** Part */
@@ -474,6 +502,17 @@ export interface components {
             year: number | null;
             /** Season */
             season: string | null;
+            /** Task */
+            task: number | null;
+            /**
+             * Has Original
+             * @description Die Datei lässt sich über /api/documents öffnen
+             */
+            has_original: boolean;
+            /** Title */
+            title: string;
+            /** Text */
+            text: string;
         };
         /** SourcesEvent */
         SourcesEvent: {
@@ -738,6 +777,44 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SourceDetail"];
                 };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Server Error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    document_api_documents__name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Client Error */
             "4XX": {

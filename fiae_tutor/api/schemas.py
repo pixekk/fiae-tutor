@@ -1,6 +1,7 @@
 """Pydantic-Modelle der API. Aus ihnen entstehen das OpenAPI-Schema und die TypeScript-Typen."""
 
 from datetime import datetime
+from pathlib import Path
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -10,6 +11,7 @@ from ..models import Chunk, Filters
 from ..ollama import TokenStats
 from ..quiz import Grade
 from ..rag import Step
+from .documents import find_document
 
 
 class ApiModel(BaseModel):
@@ -66,41 +68,41 @@ class Source(ApiModel):
     page: int | None
     beruf: Beruf | None
     label: str
+    kind: str
+    part: str | None
+    year: int | None
+    season: str | None
+    task: int | None
+    has_original: bool = Field(description="Die Datei lässt sich über /api/documents öffnen")
 
     @classmethod
-    def from_chunk(cls, chunk: Chunk) -> "Source":
-        return cls(
-            id=chunk.id,
-            file=chunk.file,
-            page=chunk.page,
-            beruf=chunk.meta.beruf,
-            label=chunk.source_label(),
-        )
+    def from_chunk(cls, chunk: Chunk, data_dir: Path) -> "Source":
+        return cls(**source_fields(chunk, data_dir))
+
+
+def source_fields(chunk: Chunk, data_dir: Path) -> dict:
+    return {
+        "id": chunk.id,
+        "file": chunk.file,
+        "page": chunk.page,
+        "beruf": chunk.meta.beruf,
+        "label": chunk.source_label(),
+        "kind": chunk.meta.kind,
+        "part": chunk.meta.part,
+        "year": chunk.meta.year,
+        "season": chunk.meta.season,
+        "task": chunk.task,
+        "has_original": find_document(data_dir, chunk.file) is not None,
+    }
 
 
 class SourceDetail(Source):
     title: str
     text: str
-    kind: str
-    part: str | None
-    year: int | None
-    season: str | None
 
     @classmethod
-    def from_chunk(cls, chunk: Chunk) -> "SourceDetail":
-        return cls(
-            id=chunk.id,
-            file=chunk.file,
-            page=chunk.page,
-            beruf=chunk.meta.beruf,
-            label=chunk.source_label(),
-            title=chunk.title,
-            text=chunk.text,
-            kind=chunk.meta.kind,
-            part=chunk.meta.part,
-            year=chunk.meta.year,
-            season=chunk.meta.season,
-        )
+    def from_chunk(cls, chunk: Chunk, data_dir: Path) -> "SourceDetail":
+        return cls(title=chunk.title, text=chunk.text, **source_fields(chunk, data_dir))
 
 
 class ExamTask(ApiModel):

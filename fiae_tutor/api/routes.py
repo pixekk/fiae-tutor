@@ -2,9 +2,11 @@
 
 from collections.abc import Callable, Iterator
 from contextlib import nullcontext
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
+from fastapi.responses import FileResponse
 
 from ..app import Tutor
 from ..chunking import join_chunks
@@ -14,6 +16,7 @@ from ..rag import Answer
 from ..state import IndexState
 from ..turns import FairQueue, Turn
 from .auth import User
+from .documents import HEADERS, MEDIA_TYPES, find_document
 from .presence import Presence
 from .schemas import (
     AnswerCheck,
@@ -145,7 +148,7 @@ def chat(
         history = [message.model_dump() for message in body.history]
         for item in tutor.rag.run(body.question, history, body.filters.to_filters(), body.thorough):
             if isinstance(item, Answer):
-                yield from answer_events(item)
+                yield from answer_events(item, tutor.settings.data_dir)
             else:
                 yield StepEvent(step=item)
 
@@ -167,8 +170,8 @@ def waiting_events(queue: FairQueue, turn: Turn) -> Iterator[Event]:
     yield QueueEvent(position=0)
 
 
-def answer_events(answer: Answer) -> Iterator[Event]:
-    yield SourcesEvent(sources=[Source.from_chunk(chunk) for chunk in answer.sources])
+def answer_events(answer: Answer, data_dir: Path) -> Iterator[Event]:
+    yield SourcesEvent(sources=[Source.from_chunk(chunk, data_dir) for chunk in answer.sources])
     for token in answer.tokens:
         yield TokenEvent(text=token)
     check = AnswerCheck(**vars(answer.check)) if answer.check else None
@@ -180,7 +183,21 @@ def source(source_id: str, tutor: CurrentTutor) -> SourceDetail:
     chunk = tutor.retriever.find_chunk(source_id)
     if chunk is None:
         raise TutorError("Diese Quelle gibt es nach dem letzten Ingest nicht mehr.", code="not_found")
-    return SourceDetail.from_chunk(chunk)
+    return SourceDetail.from_chunk(chunk, tutor.settings.data_dir)
+
+
+@router.get("/documents/{name:path}", response_class=FileResponse, dependencies=[Depends(limit_rate)])
+def document(name: str, tutor: CurrentTutor) -> FileResponse:
+    path = find_document(tutor.settings.data_dir, name)
+    if path is None:
+        raise TutorError("Original nicht verfügbar.", code="not_found")
+    return FileResponse(
+        path,
+        media_type=MEDIA_TYPES[path.suffix.lower()],
+        filename=path.name,
+        content_disposition_type="inline",
+        headers=HEADERS,
+    )
 
 
 @router.post("/exam/next", dependencies=[Depends(limit_rate)])
@@ -199,7 +216,7 @@ def next_exam_task(
     return ExamTask(
         id=task.id,
         text=task.text,
-        source=Source.from_chunk(task.chunks[0]),
+        source=Source.from_chunk(task.chunks[0], tutor.settings.data_dir),
         has_solution=bool(task.solution),
     )
 
@@ -217,7 +234,10 @@ def grade_exam_answer(
         grade = tutor.quiz.grade(task, body.answer)
     solution = None
     if task.solution:
-        solution = Solution(text=join_chunks(task.solution), source=Source.from_chunk(task.solution[0]))
+        solution = Solution(
+            text=join_chunks(task.solution),
+            source=Source.from_chunk(task.solution[0], tutor.settings.data_dir),
+        )
     return ExamGrade(**grade.model_dump(), solution=solution)
 
 

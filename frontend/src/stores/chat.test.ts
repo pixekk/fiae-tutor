@@ -2,11 +2,12 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { api, ApiError } from '@/api/client'
 import type { StreamEvent } from '@/api/types'
+import { createSource } from '@/test/fixtures'
 import { useChatStore } from './chat'
 import { useSessionStore } from './session'
 
 const filters = { part: null, year: null, beruf: null }
-const source = { id: 'a', file: 'heft.pdf', page: 2, beruf: null, label: 'heft.pdf, S. 2' }
+const source = createSource()
 const stats = { eval_count: 380, eval_duration: 9_000_000_000, prompt_eval_count: 3100 }
 
 function reply(...events: StreamEvent[]) {

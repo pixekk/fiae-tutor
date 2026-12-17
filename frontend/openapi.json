@@ -257,6 +257,48 @@
         }
       }
     },
+    "/api/documents/{name}": {
+      "get": {
+        "summary": "Document",
+        "operationId": "document_api_documents__name__get",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Client Error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server Error"
+          }
+        }
+      }
+    },
     "/api/exam/next": {
       "post": {
         "summary": "Next Exam Task",
@@ -1167,6 +1209,59 @@
           "label": {
             "type": "string",
             "title": "Label"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "part": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Part"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          },
+          "season": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task"
+          },
+          "has_original": {
+            "type": "boolean",
+            "title": "Has Original",
+            "description": "Die Datei lässt sich über /api/documents öffnen"
           }
         },
         "type": "object",
@@ -1175,7 +1270,13 @@
           "file",
           "page",
           "beruf",
-          "label"
+          "label",
+          "kind",
+          "part",
+          "year",
+          "season",
+          "task",
+          "has_original"
         ],
         "title": "Source"
       },
@@ -1222,14 +1323,6 @@
             "type": "string",
             "title": "Label"
           },
-          "title": {
-            "type": "string",
-            "title": "Title"
-          },
-          "text": {
-            "type": "string",
-            "title": "Text"
-          },
           "kind": {
             "type": "string",
             "title": "Kind"
@@ -1266,6 +1359,30 @@
               }
             ],
             "title": "Season"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task"
+          },
+          "has_original": {
+            "type": "boolean",
+            "title": "Has Original",
+            "description": "Die Datei lässt sich über /api/documents öffnen"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
           }
         },
         "type": "object",
@@ -1275,12 +1392,14 @@
           "page",
           "beruf",
           "label",
-          "title",
-          "text",
           "kind",
           "part",
           "year",
-          "season"
+          "season",
+          "task",
+          "has_original",
+          "title",
+          "text"
         ],
         "title": "SourceDetail"
       },
