@@ -79,7 +79,7 @@ describe('chat', () => {
       { type: 'step', step: 'sources' },
       { type: 'step', step: 'check' },
       { type: 'token', text: 'Geprüfte Antwort' },
-      { type: 'done', stats, check: { supported: 3, total: 4 } },
+      { type: 'done', stats, check: { supported: 3, total: 4, is_uncertain: false } },
     )
     const chat = useChatStore()
     await chat.ask('Frage', filters)
@@ -122,7 +122,7 @@ describe('chat', () => {
     reply(
       { type: 'sources', sources: [source] },
       { type: 'token', text: 'Antwort' },
-      { type: 'done', stats, check: { supported: 1, total: 1 } },
+      { type: 'done', stats, check: { supported: 1, total: 1, is_uncertain: false } },
     )
     await askAbout('Frage')
     const [stored] = JSON.parse(localStorage.getItem('chats:anna@example.com')!)
@@ -199,4 +199,21 @@ describe('chat', () => {
     await otherTab.ask('Anderer Tab', filters)
     expect(JSON.parse(localStorage.getItem('chats:anna@example.com')!)).toHaveLength(2)
   })
+
+  it('lässt ein kaputtes Diagramm vor dem Anzeigen korrigieren und behält es bei Fehlern', async () => {
+    const broken = '```mermaid\nflowchart TD\n  A[[[ --> ???\n```'
+    reply({ type: 'token', text: broken })
+    const chat = useChatStore()
+    const repair = vi.spyOn(api, 'repairDiagram').mockImplementation(async () => {
+      expect(chat.isStreaming).toBe(true)
+      return 'flowchart TD\n  A["Igel"]'
+    })
+    await chat.ask('Zeichne einen Igel', filters)
+    expect(chat.turns[0]!.answer).toBe('```mermaid\nflowchart TD\n  A["Igel"]\n```')
+
+    repair.mockRejectedValue(new ApiError('rate_limited', 'Zu viele Anfragen.', 20))
+    await chat.ask('Zeichne noch einen', filters)
+    expect(chat.turns[1]).toMatchObject({ answer: broken, error: null })
+    expect(chat.isStreaming).toBe(false)
+  }, 20_000)
 })

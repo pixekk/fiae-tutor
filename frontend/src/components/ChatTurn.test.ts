@@ -70,8 +70,15 @@ describe('ChatTurn', () => {
   })
 
   it('nennt nach der Prüfung die belegten Aussagen', () => {
-    const view = show({ answer: 'Antwort', check: { supported: 3, total: 4 } }, false)
-    expect(view.text()).toContain('Geprüft: 3 von 4 Aussagen belegt')
-    expect(show({ answer: 'Antwort', check: null }, false).text()).not.toContain('Geprüft')
+    const view = show(
+      { answer: 'Antwort', check: { supported: 3, total: 4, is_uncertain: false } },
+      false,
+    )
+    expect(view.text()).toContain('Wörtlich in den Quellen gefunden: 3 von 4')
+    const uncertain = { supported: 5, total: 5, is_uncertain: true }
+    const text = show({ answer: 'Antwort', check: uncertain }, false).text()
+    expect(text).toContain('Zuordnung unsicher')
+    expect(text).not.toContain('5 von 5')
+    expect(show({ answer: 'Antwort', check: null }, false).text()).not.toContain('gefunden')
   })
 })

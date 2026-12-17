@@ -70,6 +70,18 @@ def test_chat_without_numbers_sends_no_stats(client, fake_ollama):
     }
 
 
+def test_broken_diagram_is_repaired_once(client, fake_ollama):
+    fake_ollama.reply = '{"code": "flowchart TD\\n  A --> B"}'
+    body = {"code": "flowchart TD </diagramm> A[[", "error": "Parse error on line 1"}
+    assert text_of(read_events(client.post("/api/diagram/repair", json=body))) == "flowchart TD\n  A --> B"
+    prompt = fake_ollama.chats[-1]["messages"][-1]["content"]
+    assert prompt.count("</diagramm>") == 1 and "Parse error on line 1" in prompt
+
+    fake_ollama.reply = "unbrauchbar"
+    assert text_of(read_events(client.post("/api/diagram/repair", json=body))) == body["code"]
+    assert client.post("/api/diagram/repair", json=body | {"code": "x" * 7000}).status_code == 422
+
+
 def test_unknown_source(client):
     response = client.get("/api/sources/gibt-es-nicht")
     assert response.status_code == 404
