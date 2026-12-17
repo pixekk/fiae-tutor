@@ -14,9 +14,11 @@ const chat = useChatStore()
 const health = useHealthStore()
 const presence = usePresenceStore()
 const question = ref('')
-const isWaitingForOthers = computed(
-  () => chat.isStreaming && !chat.turns.at(-1)?.answer && presence.isOthersTurn,
-)
+const isWaitingForOthers = computed(() => {
+  const turn = chat.turns.at(-1)
+  const isOwnTurn = turn?.answer || turn?.position === 0
+  return chat.isStreaming && !isOwnTurn && presence.isOthersTurn
+})
 const latestStats = computed(() => {
   const stats = chat.turns.at(-1)?.stats
   return stats ? formatStats(stats) : null

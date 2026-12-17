@@ -36,10 +36,12 @@ flowchart LR
 | `fiae_tutor/topics.py` | Themen-Tags pro Aufgabe vergeben |
 | `fiae_tutor/store.py`, `bm25.py`, `retrieval.py` | Vektorsuche, Stichwortsuche, Fusion, Reranking |
 | `fiae_tutor/prompts.py`, `rag.py` | Prompts und Antwort mit Quellen |
+| `fiae_tutor/checking.py` | Antwort im Modus „Gründlich“ gegen die Quellen prüfen |
+| `fiae_tutor/turns.py` | faire Warteschlange vor dem Modell |
 | `fiae_tutor/intent.py`, `guard.py` | Eingaben einordnen, Antworten filtern |
 | `fiae_tutor/quiz.py` | Prüfungsmodus |
 | `fiae_tutor/evaluation.py` | Trefferquote messen |
-| `fiae_tutor/api/` | REST-API, Anmeldung, Rate-Limit |
+| `fiae_tutor/api/` | REST-API, Anmeldung, Rate-Limit, Nutzeranzeige |
 | `fiae_tutor/cli.py` | Kommandozeile |
 | `frontend/` | Vue 3, TypeScript, Tailwind |
 
@@ -106,6 +108,7 @@ Im Container jeweils mit `docker compose exec backend` davor.
 | `fiae quiz "Stichwort"` | Aufgabe üben, ohne Stichwort zufällig, mit denselben Filtern wie `ask` |
 | `fiae chunks data/datei.pdf` | zeigen, wie eine Datei zerlegt wird, braucht weder Ollama noch Qdrant |
 | `fiae eval` | Trefferquote messen |
+| `fiae scores "Frage" "Frage"` | Ähnlichkeit und BM25-Punkte der besten Treffer zeigen, um `MIN_SCORE` zu wählen |
 | `fiae status` | Index und Verbindungen prüfen |
 
 ## Wie es funktioniert
@@ -150,17 +153,27 @@ sie nach.
 - **BM25:** Stichwortsuche für exakte Begriffe wie „RAID 5“ oder „3NF“. Deutsche Wörter werden auf den Stamm
   gekürzt. Zusammengesetzte Wörter werden nicht getrennt, „Sicherung“ findet „Datensicherung“ also nur über Dense.
 - **Hybrid (Standard):** Reciprocal Rank Fusion verbindet beide Ranglisten anhand der Plätze.
+- **Begriffsfragen:** Besteht die Frage aus höchstens drei bedeutungstragenden Wörtern („Pseudocode“), sucht das
+  System zusätzlich nur in Lösungen und hält dafür zwei Plätze frei. Lösungen zu gefundenen Aufgaben gehen vor.
 - **Reranking (optional):** Das Sprachmodell liest die Kandidaten und sortiert sie neu. Genauer, aber langsamer.
 
 ### 6. Antwort
 
 Vor der Suche wird die Eingabe eingeordnet. Auf Begrüßungen, Fragen zum Tool selbst und Fragen nach internen Daten
 kommt ein fester Text (`fiae_tutor/intent.py`, die Beschreibung des Tools steht in `ABOUT_TEXT`). Eindeutige Fälle
-erkennen Listen, den Rest ein kurzer LLM-Aufruf. Nur Fachfragen gehen in die Suche.
+erkennen Listen, den Rest ein kurzer LLM-Aufruf. Bei Folgefragen gelten nur die Listen. Nur Fachfragen gehen in die
+Suche.
 
 Die besten Chunks landen nummeriert im Prompt. Das Modell soll jede Aussage belegen und sagen, wenn die
-Antwort fehlt. Ist schon der beste Treffer zu unähnlich (`MIN_SCORE`), wird es gar nicht erst gefragt. Bei
-Folgefragen formuliert das Modell die Frage zuerst so um, dass sie ohne den Verlauf verständlich ist.
+Antwort fehlt. Bei Folgefragen formuliert das Modell die Frage zuerst so um, dass sie ohne den Verlauf verständlich
+ist. Ist der beste Treffer zu unähnlich (`MIN_SCORE`), folgt eine zweite Suche mit der Originalfrage. Findet auch die
+Stichwortsuche nichts, wird das Modell gar nicht erst gefragt. Die Ähnlichkeiten solcher Fälle stehen im Log, die
+Fragen nicht.
+
+**Gründlich** (Schalter im Chat, `thorough` in `POST /api/chat`): Das Modell zerlegt die Frage in bis zu drei Teilfragen,
+sucht zu jeder getrennt und verbindet die Treffer. Danach prüft ein zweiter Aufruf den Entwurf Aussage für Aussage
+gegen die Quellen. Nicht belegte Aussagen bekommen den Zusatz „nicht in den Unterlagen“. Pro Anfrage sind es höchstens
+fünf Modellaufrufe, deshalb entfällt hier das Reranking.
 
 Eine Garantie ist das nicht. Sprachmodelle machen Fehler, deshalb sind die Quellen anklickbar.
 
@@ -173,6 +186,16 @@ es nur, wenn man sie erlaubt.
 Das Modell vergleicht die Antwort mit der Musterlösung und liefert JSON nach einem festen Schema: was stimmt, was
 fehlt, Prozent und ein Tipp. Ohne Musterlösung prüft es nur grob, das steht dann auch dabei. Es bleibt eine
 Einschätzung und ist keine offizielle Bewertung. Die Statistik liegt nur im Browser.
+
+### Mehrere Nutzer
+
+Es gibt nur eine GPU, deshalb arbeitet immer nur eine Anfrage. Die anderen warten, die Nutzer kommen reihum dran, und
+der Chat zeigt die Position. Pro Nutzer läuft nur eine Anfrage gleichzeitig. Ein Ingest über die API stellt sich bei
+jedem Modellaufruf neu an, einer über die Kommandozeile läuft an der Warteschlange vorbei.
+
+Die Kopfzeile zeigt, wie viele Nutzer online sind und wie viele Anfragen laufen. Die API gibt nur diese Zahlen heraus.
+Nutzer werden an der E-Mail unterschieden, ohne Cloudflare-Anmeldung zählen alle als einer. Alles liegt nur im
+Speicher, deshalb darf das Backend nur mit einem Prozess laufen.
 
 ### Schutz vor Prompt Injection
 
@@ -203,10 +226,12 @@ Alle Werte stehen in der `.env`, nach einer Änderung `docker compose up -d` aus
 | `RETRIEVAL_MODE` | `hybrid` | `dense`, `bm25` oder `hybrid` |
 | `RERANK` | `false` | Reranking durch das Sprachmodell |
 | `ABOUT_TEXT` | eingebaut | Antwort auf Fragen wie „Was kannst du?“ |
-| `MIN_SCORE` | `0.3` | Mindestähnlichkeit, darunter heißt es „steht nicht in den Unterlagen“ |
+| `MIN_SCORE` | `0.3` | Mindestähnlichkeit, darunter zählt ein Treffer nur mit passendem Stichwort |
+| `MAX_WAITING_REQUESTS` | `8` | so viele Anfragen dürfen höchstens auf das Modell warten |
 
 Nach einer Änderung an Chunk-Größe, Überlappung oder Embedding-Modell baut der nächste `fiae ingest` den Index
-neu auf. `MIN_SCORE` ist ein Startwert und sollte mit echten Unterlagen überprüft werden.
+neu auf. `MIN_SCORE` ist ein Startwert und sollte mit echten Unterlagen überprüft werden:
+`fiae scores` mit passenden und mit themenfremden Fragen aufrufen und den Wert dazwischen legen.
 
 **VRAM:** `gemma4:12b` (rund 8 GB), `bge-m3` (gut 1 GB) und das Kontextfenster füllen eine RTX 3060 mit 12 GB
 fast aus. `ollama ps` zeigt, ob ein Teil auf der CPU läuft. Dann hilft ein kleineres `LLM_NUM_CTX`,
