@@ -37,7 +37,8 @@ class RagPipeline:
     def ask(
         self, question: str, history: list[Message] | None = None, filters: Filters | None = None
     ) -> Answer:
-        reply = fixed_reply(detect_intent(question, self.ollama), question, self.settings.about_text)
+        intent = detect_intent(question, self.ollama, is_follow_up=bool(history))
+        reply = fixed_reply(intent, question, self.settings.about_text)
         if reply:
             return Answer(question, [], iter([reply]))
 

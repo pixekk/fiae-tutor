@@ -5,6 +5,7 @@ Kategorie wählen. Die Antworten auf alles außer Fachfragen sind feste Texte, d
 """
 
 import json
+import re
 from typing import Literal, get_args
 
 from .ollama import Ollama
@@ -71,22 +72,30 @@ INTERNAL_PHRASES = (
     "deine api-keys",
 )
 
+MATERIAL_WORD = re.compile(
+    r"\b(?:aufgaben?|(?:muster)?lösung(?:en)?|prüfung(?:en)?|unterlagen?)\b", re.IGNORECASE
+)
+
 
 def normalize(text: str) -> str:
     return " ".join(text.lower().split()).strip(" .,!?")
 
 
-def detect_intent(question: str, ollama: Ollama) -> Intent:
+def detect_intent(question: str, ollama: Ollama, is_follow_up: bool = False) -> Intent:
     text = normalize(question)
     if any(phrase in text for phrase in INTERNAL_PHRASES):
         return "intern"
     if text in SMALLTALK_REPLIES:
         return "smalltalk"
+    if is_follow_up:
+        return "fachfrage"
     if text in META_PHRASES:
         return "meta"
     try:
         intent = json.loads(ollama.complete(intent_messages(question), INTENT_SCHEMA))["intent"]
     except (json.JSONDecodeError, KeyError, TypeError):
+        return "fachfrage"
+    if intent == "meta" and MATERIAL_WORD.search(question):
         return "fachfrage"
     return intent if intent in get_args(Intent) else "fachfrage"
 
