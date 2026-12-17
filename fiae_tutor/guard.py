@@ -70,6 +70,19 @@ def guard_stream(tokens: Iterator[str]) -> Iterator[str]:
         yield rest
 
 
+def drop_sentence(tokens: Iterator[str], sentence: str) -> Iterator[str]:
+    """Lässt einen festen Satz weg, auch wenn er über mehrere Tokens verteilt ankommt."""
+    waiting = ""
+    for token in tokens:
+        waiting = (waiting + token).replace(sentence, "")
+        held = next(size for size in range(len(sentence), -1, -1) if waiting.endswith(sentence[:size]))
+        ready, waiting = waiting[: len(waiting) - held], waiting[len(waiting) - held :]
+        if ready:
+            yield ready
+    if waiting:
+        yield waiting
+
+
 def leaks_rules(text: str) -> bool:
     collapsed = collapse(text)
     return any(fragment in collapsed for fragment in PROTECTED)

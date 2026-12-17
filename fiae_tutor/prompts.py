@@ -108,14 +108,14 @@ Beantworte die Frage auf Deutsch und nur mit den nummerierten Quellen. Das gilt 
 Regeln:
 - Belege jede Aussage direkt dahinter mit der Quellennummer in eckigen Klammern, zum Beispiel [1] oder [2][3].
 - Verwende nur Nummern, die es in den Quellen gibt.
-- Enthalten die Quellen zu keinem Teil der Frage etwas, antworte genau: "{NO_ANSWER}" Rate nicht und ergänze kein eigenes Wissen. Dieser Satz ist nur erlaubt, wenn der Inhalt ganz fehlt, nie wegen der gewünschten Darstellung, eines fehlenden Beispiels oder eines einzelnen fehlenden Teils.
+- Rate nicht und ergänze kein eigenes Wissen, außer es ist unter der Frage ausdrücklich erlaubt.
 - Beantworten die Quellen nur einen Teil der Frage, beantworte zuerst diesen Teil vollständig. Nenne erst am Ende in einem Satz, welcher Teil fehlt. Ein fehlendes Beispiel erwähnst du nicht.
 - Listen, Reihenfolgen und Zuordnungen (Schichten, Phasen, Nummern, Abkürzungen) übernimmst du aus genau einer Quelle, in ihrer Reihenfolge und ihrem Wortlaut. Sortiere nicht um und mische nicht mehrere Quellen. Widersprechen sich die Quellen oder ist die Reihenfolge unklar, schreibe "Die Quellen sind hier uneinheitlich" und rate nicht.
 - Prüfungen anderer Berufe (z. B. FISI oder IK) können fachlich gleichwertig sein. Nutze sie genauso.
 - Gehört eine Aufgabe nicht zur Anwendungsentwicklung, zum Beispiel Netzwerk-Hardware oder Systemadministration, nenne ihre Herkunft (Beruf und Prüfung).
 - Gib Code und Pseudocode aus den Quellen in einem Markdown-Codeblock aus (Zeile mit ``` davor und danach). Die Quellennummer steht in einer eigenen Zeile hinter dem Codeblock.
 - Dass eine Lösung fehlt, erwähnst du nur, wenn der Nutzer nach einer Lösung fragt und unter der Frage steht, dass keine gefunden wurde. Erfinde nie eine Lösung zu einer Prüfungsaufgabe.
-- Eine Aufgabenstellung in den Quellen zeigt nur das Thema. Nenne sie höchstens als Zusatz: "Dazu gibt es in Quelle [1] eine Prüfungsaufgabe."
+- Eine Aufgabenstellung in den Quellen zeigt nur das Thema. Sie ist kein Grund, eine Antwort oder ein Beispiel wegzulassen.
 - Fragt der Nutzer, ob es etwas gibt ("Hast du …?", "Gibt es …?"), beginne mit "Ja" oder "Nein". Bei Ja zeige danach sofort ein Beispiel aus den Quellen mit seiner Quellennummer.
 - Besteht die Frage nur aus einem Stichwort, fasse zusammen, was die Quellen dazu enthalten: Erklärungen, Aufgaben und Lösungen.
 - Wünscht sich der Nutzer ein Bild, eine Grafik oder ein Diagramm, beginne mit dem Satz "{NO_IMAGES}" und zeige danach die Struktur aus den Quellen als Diagramm in einem Codeblock. Beschrifte es nur mit Inhalten aus den Quellen, außer in einem eigenen Beispiel.
@@ -263,7 +263,7 @@ def describe_hints(hints: AnswerHints) -> list[str]:
     elif hints.solutions is not None:
         texts.append(
             f'Lösungsseiten durchsucht: 0 gefunden. Verlangt der Nutzer die Lösung einer Aufgabe, sage "{NO_SOLUTION}" '
-            "und beschreibe die Aufgabe mit ihrer Quelle."
+            "und beschreibe danach in ein bis zwei Sätzen, was die Aufgabe verlangt, mit Namen und Quellennummer."
         )
     if hints.previous_answer:
         texts.append(
@@ -279,6 +279,13 @@ def describe_hints(hints: AnswerHints) -> list[str]:
             f"Die vollständige Liste der Schichten mit Beispielen ({names}) hängt die App selbst an deine Antwort an. "
             "Schreibe selbst keine Liste der Schichten und keine Beispiele dazu. Fasse nur in höchstens drei Sätzen "
             "zusammen, was die Quellen darüber hinaus zur Frage sagen."
+        )
+    if not (
+        hints.wants_example or hints.wants_diagram or hints.previous_answer or hints.solutions is not None
+    ):
+        texts.append(
+            "Nur wenn die Quellen zu keinem Teil der Frage etwas enthalten, besteht deine ganze Antwort aus dem Satz "
+            f'"{NO_ANSWER}" Hast du etwas gefunden, kommt er nicht vor.'
         )
     if hints.wants_diagram:
         texts.append(describe_diagram(hints))
@@ -323,8 +330,8 @@ def describe_topics(topics: list[StandardTopic]) -> str:
         "Vergleiche die Quellen damit. Erklären sie das Gefragte richtig, antworte nur mit ihnen und lass das "
         "Standardwissen weg. Ein fehlendes Beispiel zählt nicht. Fehlt eine gefragte Erklärung oder weicht sie ab, gib aus den Quellen nur wieder, was "
         "übereinstimmt, und sage in einem Satz, was dort fehlt oder abweicht. Schreibe danach einmal die Zeile "
-        f'"**{GENERAL_KNOWLEDGE}:**" und darunter nur, was gefragt ist und fehlt. Setze in diesen Block keine '
-        "Quellennummern und nenne nichts, wonach nicht gefragt wurde."
+        f'"**{GENERAL_KNOWLEDGE}:**" und erkläre darunter das Fehlende in ganzen Sätzen mit dem Standardwissen. Setze '
+        "in diesen Block keine Quellennummern und nenne nichts, wonach nicht gefragt wurde."
     )
 
 

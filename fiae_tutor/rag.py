@@ -15,7 +15,7 @@ from .bm25 import is_term_question, tokenize
 from .checking import CITATION, FENCE, UNSUPPORTED, CheckResult, check_answer, split_parts
 from .config import Settings
 from .errors import TutorError
-from .guard import guard_stream, guard_text
+from .guard import drop_sentence, guard_stream, guard_text
 from .intent import REFUSAL, detect_intent, fixed_reply
 from .knowledge import StandardTopic, asks_for_layers, find_topics, format_layers, names_layers
 from .models import Chunk, Filters, SearchResult
@@ -243,8 +243,7 @@ class RagPipeline:
         for token in tokens:
             text += token
             if not NO_ANSWER.startswith(text.strip()):
-                yield text
-                yield from tokens
+                yield from drop_sentence(chain([text], tokens), NO_ANSWER)
                 return
         parts = [] if task.is_change else self.split_question(task.query)
         if len(parts) > 1:
@@ -309,6 +308,7 @@ class RagPipeline:
         elif draft in (REFUSAL, f"{NO_ANSWER} {task.tip}"):
             yield draft
         else:
+            draft = draft.replace(NO_ANSWER, "").strip()
             topics = [] if task.is_change else find_topics(task.question, *parts)
             text, answer.check = check_answer(draft, answer.sources, self.ollama, topics)
             yield text

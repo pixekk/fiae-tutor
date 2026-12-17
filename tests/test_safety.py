@@ -142,6 +142,14 @@ def test_answer_rules_cover_code_examples_and_missing_solutions():
     assert "Eine Aufgabenstellung allein ist kein Beispiel" in ANSWER_SYSTEM
 
 
+@pytest.mark.parametrize("thorough", [False, True])
+def test_no_answer_sentence_disappears_from_real_answers(tutor, fake_ollama, thorough):
+    index(tutor)
+    fake_ollama.reply = f"Das Laub ist trocken [1].\n\n{NO_ANSWER}\n\nDazu passt ein Garten [1]."
+    *_, answer = tutor.rag.run(QUESTION, thorough=thorough)
+    assert "".join(answer.tokens) == "Das Laub ist trocken [1].\n\n\n\nDazu passt ein Garten [1]."
+
+
 def test_templates_and_labels_do_not_count_as_leaked_rules():
     labels = f"**{OWN_EXAMPLE}:**\n**{GENERAL_KNOWLEDGE}:**\n{NO_SOLUTION}"
     for text in (

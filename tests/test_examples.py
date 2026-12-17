@@ -332,7 +332,14 @@ def test_own_example_is_not_marked_as_unsupported(tutor, fake_ollama):
 def test_rules_separate_content_and_form():
     assert NO_IMAGES in ANSWER_SYSTEM
     assert OWN_EXAMPLE in ANSWER_SYSTEM
-    assert "nie wegen der gewünschten Darstellung" in ANSWER_SYSTEM
+    assert NO_ANSWER not in ANSWER_SYSTEM
+
+
+def test_example_wishes_never_offer_the_no_answer_sentence(tutor, fake_ollama):
+    add_files(tutor, {"notiz.md": JOIN_NOTES})
+    assert NO_ANSWER in last_prompt(tutor, fake_ollama, "Was ist ein INNER JOIN?")
+    for question in (JOIN_QUESTION, "Zeige den INNER JOIN als Bild"):
+        assert NO_ANSWER not in last_prompt(tutor, fake_ollama, question)
 
 
 @live
