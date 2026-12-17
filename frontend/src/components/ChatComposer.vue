@@ -17,11 +17,9 @@ const presence = usePresenceStore()
 const session = useSessionStore()
 const canAsk = computed(() => health.isOnline && session.userKey !== null)
 const question = ref('')
-const isWaitingForOthers = computed(() => {
-  const turn = chat.turns.at(-1)
-  const isOwnTurn = turn?.answer || turn?.position === 0
-  return chat.isStreaming && !isOwnTurn && presence.isOthersTurn
-})
+const isWaiting = computed(() =>
+  chat.turns.some((turn) => turn.id === chat.activeId && turn.position),
+)
 const latestStats = computed(() => {
   const stats = chat.turns.at(-1)?.stats
   return stats ? formatStats(stats) : null
@@ -39,8 +37,8 @@ function submit(): void {
   const text = question.value.trim()
   if (!text || chat.isStreaming || !canAsk.value) return
   question.value = ''
-  void presence.refresh()
   emit('ask', text)
+  void presence.refresh()
 }
 
 function submitOnEnter(event: KeyboardEvent): void {
@@ -54,8 +52,8 @@ function submitOnEnter(event: KeyboardEvent): void {
 <template>
   <form class="bg-bg pt-3 pb-[max(2rem,env(safe-area-inset-bottom))]" @submit.prevent="submit">
     <HealthNotice />
-    <p v-if="isWaitingForOthers" class="text-muted mb-2.5 text-sm" role="status">
-      Anderer Nutzer wird gerade bedient, deine Antwort kann etwas dauern
+    <p v-if="isWaiting" class="text-muted mb-2.5 text-sm" role="status">
+      Vor dir läuft noch eine andere Anfrage, deine Antwort kann etwas dauern
     </p>
     <div class="mb-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5">
       <FilterBar class="opens-up" />
