@@ -276,9 +276,8 @@ def describe_hints(hints: AnswerHints) -> list[str]:
     if hints.listed_topics:
         names = " und ".join(topic.name for topic in hints.listed_topics)
         texts.append(
-            f"Die vollständige Liste der Schichten mit Beispielen ({names}) hängt die App selbst an deine Antwort an. "
-            "Schreibe selbst keine Liste der Schichten und keine Beispiele dazu. Fasse nur in höchstens drei Sätzen "
-            "zusammen, was die Quellen darüber hinaus zur Frage sagen."
+            f"Fasse in höchstens drei Sätzen zusammen, was die Quellen allgemein zum {names} sagen. Zähle die Schichten "
+            "nicht auf, nenne keine Beispiele und schreibe nicht, dass etwas fehlt."
         )
     if not (
         hints.wants_example or hints.wants_diagram or hints.previous_answer or hints.solutions is not None

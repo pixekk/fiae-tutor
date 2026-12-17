@@ -6,7 +6,7 @@ import pytest
 from conftest import add_files, ask, live
 
 from fiae_tutor.assignments import Assignment, find_assignments, has_uncertain_assignments
-from fiae_tutor.checking import check_answer
+from fiae_tutor.checking import CheckResult, check_answer
 from fiae_tutor.knowledge import NORMAL_FORMS, OSI, find_topics, format_layers
 from fiae_tutor.models import Chunk, DocumentMeta
 from fiae_tutor.prompts import GENERAL_KNOWLEDGE, MISSING_PART, NO_ANSWER
@@ -115,6 +115,22 @@ def test_own_lists_of_the_model_are_replaced(tutor, fake_ollama, thorough):
     assert names not in text
 
 
+@pytest.mark.parametrize("thorough", [False, True])
+def test_missing_examples_are_not_mentioned_above_the_list(tutor, fake_ollama, thorough):
+    add_files(tutor, {"netz.md": f"# OSI-Modell\n\n{SWAPPED_TABLE}\n"})
+    fake_ollama.reply = "Die Quellen nennen keine Beispiele [1]. Der Teil nach den Beispielen fehlt."
+    *_, answer = tutor.rag.run(OSI_QUESTION, thorough=thorough)
+    text = "".join(answer.tokens)
+    assert text.strip().startswith(f"**{GENERAL_KNOWLEDGE}:**") and text.endswith(format_layers(OSI))
+    if thorough:
+        assert answer.check.is_uncertain
+
+
+@pytest.mark.parametrize("text", ["Ja.", "Die Quellen enthalten keine Informationen zum ISO/OSI-Modell."])
+def test_missing_information_does_not_count_as_found(tutor, text):
+    assert check_answer(text, [], tutor.rag.ollama) == (text, CheckResult(0, 0))
+
+
 def test_general_knowledge_is_not_checked(tutor):
     text = f"**{GENERAL_KNOWLEDGE}:**\n- Schicht 6: Darstellungsschicht (Presentation Layer): JPEG\nDas stimmt immer."
     assert check_answer(text, [], tutor.ollama)[1].total == 0
@@ -165,6 +181,7 @@ def test_live_osi_layers_are_right(live_tutor, table, thorough):
     names = re.findall("|".join(layer.name for layer in OSI.layers), known)
     assert names == [layer.name for layer in OSI.layers]
     assert len(sources_part.split()) < 120
+    assert "App" not in sources_part and "Beispiel" not in sources_part
     if thorough:
         assert answer.check.is_uncertain is (table == SWAPPED_TABLE)
 

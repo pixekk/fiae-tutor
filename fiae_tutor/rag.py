@@ -65,6 +65,9 @@ DRAWING_WORD = re.compile(r"\b(?:bild|grafik|zeichn|skizz)|diagramm", re.IGNOREC
 Step = Literal["subquestions", "sources", "check"]
 MAX_SUBQUESTIONS = 3
 LISTED_LAYERS = 3
+MISSING_EXAMPLE = re.compile(
+    r"\b(?:kein|nicht|fehl)\w*\b.*\bBeispiel|\bBeispiel\w*\b.*\b(?:kein|nicht|fehl)", re.IGNORECASE
+)
 
 
 class Subquestions(BaseModel):
@@ -238,7 +241,10 @@ class RagPipeline:
         """Hält nur den Satz „Dazu steht nichts …“ zurück. Vor ihm kommt ein zweiter Versuch mit Teilfragen."""
         tokens = guard_stream(self.ollama.stream(self.messages_for(task, answer.sources), stats=answer.stats))
         if task.listed_topics:
-            tokens = iter([without_layers("".join(tokens), task.listed_topics)])
+            text = without_layers("".join(tokens), task.listed_topics)
+            if not text:
+                return
+            tokens = iter([text])
         text = ""
         for token in tokens:
             text += token
@@ -360,12 +366,13 @@ class RagPipeline:
 
 
 def without_layers(text: str, topics: list[StandardTopic]) -> str:
-    """Entfernt, was das Modell selbst zu den Schichten aufzählt. Die geprüfte Liste folgt darunter."""
+    """Entfernt eigene Aufzählungen der Schichten und „Beispiele fehlen“. Die geprüfte Liste folgt darunter."""
     from_sources = re.split(rf"\**{re.escape(GENERAL_KNOWLEDGE)}", text)[0]
     kept = [
         part.text
         for part in split_parts(from_sources)
-        if all(names_layers(topic, part.text) < LISTED_LAYERS for topic in topics)
+        if not MISSING_EXAMPLE.search(part.text)
+        and all(names_layers(topic, part.text) < LISTED_LAYERS for topic in topics)
     ]
     return "".join(kept).strip()
 

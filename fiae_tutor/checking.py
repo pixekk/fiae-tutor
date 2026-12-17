@@ -13,6 +13,10 @@ from .ollama import Ollama
 from .prompts import GENERAL_KNOWLEDGE, MISSING_PART, NO_IMAGES, OWN_EXAMPLE, check_messages
 
 UNSUPPORTED = "*(nicht in den Unterlagen)*"
+NO_CLAIM = re.compile(
+    r"(?:ja|nein)[.!]?$|die (?:quellen|unterlagen) (?:enthalten|nennen|erwähnen|zeigen) (?:\w+ )?(?:keine?|nichts)\b",
+    re.IGNORECASE,
+)
 FENCE = "```"
 DIAGRAM = re.compile(
     r"\s*```\s*(?:mermaid\b|(?:(?:text|txt|ascii|plaintext)\s*)?\n(?=[\s\S]*(?:\+-{2,}|--+>|<--+|[┌└│├]))[\s\S]*)"
@@ -120,7 +124,7 @@ def split_lines(answer: str) -> list[Part]:
     parts = []
     code = ""
     lines = answer.splitlines(keepends=True)
-    for line, following in zip(lines, [*lines[1:], ""], strict=True):
+    for line, following in zip(lines, [*lines[1:], ""], strict=False):
         is_fence = line.strip().startswith(FENCE)
         if code:
             code += line
@@ -152,4 +156,7 @@ def split_sentences(line: str) -> list[Part]:
 
 
 def is_claim(sentence: str) -> bool:
-    return sentence.strip() not in (NO_IMAGES, MISSING_PART) and bool(re.search(r"[^\W\d_]", sentence))
+    text = sentence.strip()
+    if text in (NO_IMAGES, MISSING_PART) or NO_CLAIM.match(text):
+        return False
+    return bool(re.search(r"[^\W\d_]", text))
