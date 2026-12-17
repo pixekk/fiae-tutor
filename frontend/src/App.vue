@@ -10,13 +10,16 @@ const presence = usePresenceStore()
 const session = useSessionStore()
 
 onMounted(() => {
-  void health.check()
+  health.start()
   void session.ensureLoaded()
   void session.loadOptions()
   presence.start()
 })
 
-onUnmounted(presence.stop)
+onUnmounted(() => {
+  health.stop()
+  presence.stop()
+})
 </script>
 
 <template>

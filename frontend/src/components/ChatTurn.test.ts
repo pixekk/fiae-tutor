@@ -19,6 +19,19 @@ beforeEach(() => {
 })
 
 describe('ChatTurn', () => {
+  it('sperrt den neuen Versuch, bis die Wartezeit vorbei ist', async () => {
+    vi.useFakeTimers()
+    const view = show({ error: 'Zu viele Anfragen.', retryAt: Date.now() + 2000 }, false)
+    const button = view.get('[role=alert] button')
+    expect(button.text()).toBe('Nochmal versuchen (in 2 s)')
+    expect(button.attributes('disabled')).toBeDefined()
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(button.text()).toBe('Nochmal versuchen')
+    await button.trigger('click')
+    expect(view.emitted('retry')).toHaveLength(1)
+    vi.useRealTimers()
+  })
+
   it('kopiert genau den Codeblock hinter dem Knopf', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     vi.stubGlobal('navigator', { clipboard: { writeText } })

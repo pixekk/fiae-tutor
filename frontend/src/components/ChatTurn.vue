@@ -6,6 +6,7 @@ import { isSourcesPanelOpen } from '@/lib/sourcesPanel'
 import { formatStats } from '@/lib/stats'
 import type { Turn } from '@/lib/chats'
 import { useFlashcardStore } from '@/stores/flashcards'
+import RetryButton from './RetryButton.vue'
 import SourceChip from './SourceChip.vue'
 import ThoroughSteps from './ThoroughSteps.vue'
 
@@ -87,9 +88,7 @@ async function showCitation(event: MouseEvent): Promise<void> {
       </div>
       <div v-if="turn.error" class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2" role="alert">
         <p class="text-red font-semibold">{{ turn.error }}</p>
-        <button type="button" class="btn btn-plain" @click="$emit('retry')">
-          Noch einmal fragen
-        </button>
+        <RetryButton :retry-at="turn.retryAt" @retry="$emit('retry')" />
       </div>
     </div>
     <aside

@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field, ValidationError
 from .bm25 import is_term_question
 from .checking import CheckResult, check_answer
 from .config import Settings
+from .errors import TutorError
 from .guard import guard_stream, guard_text
 from .intent import REFUSAL, detect_intent, fixed_reply
 from .models import Chunk, Filters, SearchResult
@@ -92,8 +93,7 @@ class RagPipeline:
             yield "sources"
         sources = self.find_sources(queries, question, filters, rerank=False if thorough else None)
         if not sources:
-            yield Answer(query, [], iter([f"{NO_ANSWER} {tip}"]))
-            return
+            raise TutorError(f"{NO_ANSWER} {tip}", code="no_sources")
 
         stats = TokenStats()
         tokens = self.ollama.stream(answer_messages(question, sources, history), stats=stats)

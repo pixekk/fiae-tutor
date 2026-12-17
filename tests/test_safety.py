@@ -14,6 +14,7 @@ from fiae_tutor.api.auth import EMAIL_HEADER
 from fiae_tutor.app import build_tutor
 from fiae_tutor.checking import UNSUPPORTED, check_answer
 from fiae_tutor.config import ABOUT_TEXT
+from fiae_tutor.errors import TutorError
 from fiae_tutor.guard import guard_stream, remove_links
 from fiae_tutor.ingest import ingest
 from fiae_tutor.intent import GOODBYE, HELLO, REFUSAL, SMALLTALK, THANKS, detect_intent
@@ -133,8 +134,9 @@ def test_no_answer_gives_a_tip(tutor, fake_ollama):
     index(tutor)
     fake_ollama.reply = NO_ANSWER
     assert ask(tutor, QUESTION) == f"{NO_ANSWER} Formuliere die Frage konkreter."
-    with_filter = ask(tutor, QUESTION, Filters(year=1999))
-    assert with_filter == f"{NO_ANSWER} Formuliere die Frage konkreter oder entferne Filter."
+    with pytest.raises(TutorError) as error:
+        ask(tutor, QUESTION, Filters(year=1999))
+    assert error.value.message == f"{NO_ANSWER} Formuliere die Frage konkreter oder entferne Filter."
 
 
 def test_document_cannot_leave_its_frame(tutor, fake_ollama):

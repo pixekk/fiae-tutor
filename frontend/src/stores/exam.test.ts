@@ -64,7 +64,7 @@ describe('exam', () => {
   it('behält die Antwort, wenn das Modell offline ist', async () => {
     const exam = useExamStore()
     vi.spyOn(api, 'nextTask').mockResolvedValue(task('1'))
-    vi.spyOn(api, 'gradeAnswer').mockRejectedValue(new ApiError('model_offline', 'offline'))
+    vi.spyOn(api, 'gradeAnswer').mockRejectedValue(new ApiError('ollama_offline', 'offline'))
     await exam.draw(filters)
     exam.answer = 'Meine Antwort'
     await exam.submit()

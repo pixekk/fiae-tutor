@@ -509,12 +509,25 @@
           "message": {
             "type": "string",
             "title": "Message"
+          },
+          "retry_after": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry After",
+            "description": "Sekunden bis zum nächsten sinnvollen Versuch"
           }
         },
         "type": "object",
         "required": [
           "code",
-          "message"
+          "message",
+          "retry_after"
         ],
         "title": "ApiError"
       },
@@ -651,13 +664,25 @@
           "message": {
             "type": "string",
             "title": "Message"
+          },
+          "retry_after": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry After"
           }
         },
         "type": "object",
         "required": [
           "type",
           "code",
-          "message"
+          "message",
+          "retry_after"
         ],
         "title": "ErrorEvent"
       },
@@ -844,6 +869,17 @@
             "type": "boolean",
             "title": "Ok"
           },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "slow",
+              "waiting",
+              "offline"
+            ],
+            "title": "Status",
+            "description": "slow: Ollama antwortet zäh, waiting: vor dem Modell warten Anfragen"
+          },
           "model": {
             "type": "string",
             "title": "Model"
@@ -858,6 +894,7 @@
         "type": "object",
         "required": [
           "ok",
+          "status",
           "model",
           "ollama",
           "qdrant"

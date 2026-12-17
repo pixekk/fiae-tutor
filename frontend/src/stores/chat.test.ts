@@ -60,7 +60,7 @@ describe('chat', () => {
     reply({ type: 'token', text: 'Antwort' })
     await chat.ask('Erste', filters)
     vi.spyOn(api, 'chat').mockImplementation(() => {
-      throw new ApiError('model_offline', 'Modell gerade offline.')
+      throw new ApiError('ollama_offline', 'Modell gerade offline.')
     })
     await chat.ask('Zweite', filters)
     expect(chat.turns[1]?.error).toBe('Modell gerade offline.')
@@ -98,13 +98,25 @@ describe('chat', () => {
   it('ersetzt beim Wiederholen den fehlgeschlagenen Versuch', async () => {
     const chat = useChatStore()
     vi.spyOn(api, 'chat').mockImplementation(() => {
-      throw new ApiError('model_offline', 'offline')
+      throw new ApiError('ollama_offline', 'offline')
     })
     await chat.ask('Frage', filters)
     reply({ type: 'token', text: 'Jetzt klappt es' })
     await chat.retry(chat.turns[0]!.id, filters)
     expect(chat.turns).toHaveLength(1)
     expect(chat.turns[0]).toMatchObject({ answer: 'Jetzt klappt es', error: null })
+  })
+
+  it('merkt sich, ab wann ein neuer Versuch möglich ist', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(1000)
+    vi.spyOn(api, 'chat').mockImplementation(() => {
+      throw new ApiError('queue_full', 'Gerade warten zu viele Anfragen.', 60)
+    })
+    await askAbout('Frage')
+    expect(useChatStore().turns[0]).toMatchObject({
+      error: 'Gerade warten zu viele Anfragen.',
+      retryAt: 61_000,
+    })
   })
 
   it('speichert nur Text und Quellenverweise', async () => {

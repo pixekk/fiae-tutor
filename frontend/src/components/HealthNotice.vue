@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { X } from '@lucide/vue'
 import { useHealthStore } from '@/stores/health'
 
 const store = useHealthStore()
@@ -7,11 +8,19 @@ const store = useHealthStore()
 <template>
   <div role="status">
     <p
-      v-if="store.problem"
-      class="bg-red-soft mb-3 rounded-[0.625rem] px-4 py-2.5 text-[0.95rem] leading-snug"
+      v-if="store.isNoticeOpen"
+      class="bg-red-soft text-red mb-3 flex items-center gap-2 rounded-[0.625rem] py-1 pr-1 pl-4 text-[0.95rem] leading-snug font-semibold"
     >
-      <strong class="text-red">{{ store.problem }}</strong>
-      Sobald alles wieder läuft, geht es hier weiter.
+      <span class="flex-1">{{ store.problem }}</span>
+      <button
+        type="button"
+        class="grid size-11 shrink-0 place-items-center"
+        aria-label="Hinweis schließen"
+        title="Hinweis schließen"
+        @click="store.closeNotice"
+      >
+        <X class="size-4" />
+      </button>
     </p>
   </div>
 </template>

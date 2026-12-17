@@ -12,6 +12,7 @@ export interface Turn {
   answer: string
   sources: Source[]
   error: string | null
+  retryAt?: number
   stats?: ChatStats | null
   thorough?: boolean
   step?: Step

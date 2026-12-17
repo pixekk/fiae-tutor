@@ -103,10 +103,12 @@ export const useChatStore = defineStore('chat', () => {
       }
     } catch (error) {
       if (!signal.aborted) {
-        turn.error = toApiError(error).message
+        const { message, retryAfter } = toApiError(error)
+        turn.error = message
+        if (retryAfter) turn.retryAt = Date.now() + retryAfter * 1000
         void useHealthStore().check()
       } else if (!turn.answer) {
-        turn.error = 'Abgebrochen.'
+        turn.error = 'Du hast die Antwort angehalten.'
       }
     } finally {
       if (activeId.value === id) activeId.value = null

@@ -198,6 +198,11 @@ export interface components {
             code: string;
             /** Message */
             message: string;
+            /**
+             * Retry After
+             * @description Sekunden bis zum nächsten sinnvollen Versuch
+             */
+            retry_after: number | null;
         };
         /** ChatMessage */
         ChatMessage: {
@@ -260,6 +265,8 @@ export interface components {
             code: string;
             /** Message */
             message: string;
+            /** Retry After */
+            retry_after: number | null;
         };
         /**
          * ExamGrade
@@ -329,6 +336,12 @@ export interface components {
         Health: {
             /** Ok */
             ok: boolean;
+            /**
+             * Status
+             * @description slow: Ollama antwortet zäh, waiting: vor dem Modell warten Anfragen
+             * @enum {string}
+             */
+            status: "ready" | "slow" | "waiting" | "offline";
             /** Model */
             model: string;
             ollama: components["schemas"]["ServiceHealth"];

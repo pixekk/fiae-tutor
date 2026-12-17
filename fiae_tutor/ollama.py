@@ -117,9 +117,15 @@ class Ollama:
                 code="model_error",
                 detail=error.response.text[:300],
             ) from error
+        except (httpx.ReadTimeout, httpx.WriteTimeout, httpx.PoolTimeout) as error:
+            raise TutorError(
+                "Das Modell hat zu lange nicht geantwortet. Bitte versuche es noch einmal.",
+                code="timeout",
+                detail=f"{self.settings.ollama_url}: {error}",
+            ) from error
         except httpx.HTTPError as error:
             raise TutorError(
                 "Modell gerade offline. Der Rechner mit Ollama ist nicht erreichbar.",
-                code="model_offline",
+                code="ollama_offline",
                 detail=f"{self.settings.ollama_url}: {error}",
             ) from error

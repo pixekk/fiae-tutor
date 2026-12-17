@@ -26,11 +26,13 @@ STATUS_CODES = {
     "request_running": 409,
     "rate_limited": 429,
     "queue_full": 429,
+    "no_sources": 404,
     "model_error": 502,
     "model_missing": 503,
-    "model_offline": 503,
+    "ollama_offline": 503,
     "store_offline": 503,
     "auth_offline": 503,
+    "timeout": 504,
 }
 
 
@@ -46,8 +48,9 @@ def create_api(tutor: Tutor, authenticator: Authenticator | None = None) -> Fast
 
     @api.exception_handler(TutorError)
     def show_error(request: Request, error: TutorError) -> JSONResponse:
-        content = {"code": error.code, "message": error.message}
-        return JSONResponse(content, STATUS_CODES.get(error.code, 500))
+        content = {"code": error.code, "message": error.message, "retry_after": error.retry_after}
+        headers = {"Retry-After": str(error.retry_after)} if error.retry_after else None
+        return JSONResponse(content, STATUS_CODES.get(error.code, 500), headers)
 
     return api
 

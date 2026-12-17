@@ -108,7 +108,7 @@ def test_chat_can_be_limited_to_one_beruf(client):
     body = {"question": "Was macht ein Router im Netzwerk?"}
     assert read_events(client.post("/api/chat", json=body))[0]["sources"]
     body["filters"] = {"beruf": "fisi"}
-    assert read_events(client.post("/api/chat", json=body))[0]["sources"] == []
+    assert read_events(client.post("/api/chat", json=body))[0]["code"] == "no_sources"
     body["filters"] = {"beruf": "unbekannt"}
     assert client.post("/api/chat", json=body).status_code == 422
 
@@ -172,7 +172,7 @@ def test_offline_model_is_reported_without_internals(indexed):
     assert health.json()["qdrant"]["ok"] is True
 
     response = client.post("/api/chat", json={"question": "Router"})
-    assert read_events(response)[-1]["code"] == "model_offline"
+    assert read_events(response)[-1]["code"] == "ollama_offline"
     assert "gpu-pc" not in health.text + response.text
 
 

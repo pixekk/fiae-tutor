@@ -222,7 +222,7 @@ def test_all_seen_is_explained(client, exams):
     task = exams.quiz.draw(filters=Filters(part="GA2"))
     body = {"filters": {"part": "GA2"}, "seen": [task.id]}
     response = client.post("/api/exam/next", json=body).json()
-    assert response == {"code": "all_seen", "message": ALL_SEEN}
+    assert response == {"code": "all_seen", "message": ALL_SEEN, "retry_after": None}
 
 
 def test_unknown_task(client):

@@ -119,7 +119,11 @@ def run_ask(args: argparse.Namespace, settings: Settings) -> None:
     while True:
         question = input("\n> ").strip()
         if question:
-            answer = print_answer(tutor, question, history, filters, args.context)
+            try:
+                answer = print_answer(tutor, question, history, filters, args.context)
+            except TutorError as error:
+                print(error)
+                continue
             history += [{"role": "user", "content": question}, {"role": "assistant", "content": answer}]
 
 

@@ -1,5 +1,6 @@
 """Alle Endpunkte. Sie prüfen Nutzer und Eingaben, die eigentliche Arbeit macht die Pipeline."""
 
+import time
 from collections.abc import Callable, Iterator
 from contextlib import nullcontext
 from pathlib import Path
@@ -48,6 +49,7 @@ from .schemas import (
 from .stream import Event, EventStream, stream_events
 
 QUEUE_UPDATE_SECONDS = 1
+SLOW_SECONDS = 1
 
 router = APIRouter(prefix="/api", responses={"4XX": {"model": ApiError}, "5XX": {"model": ApiError}})
 STREAM_RESPONSE = {200: {"model": StreamEvent, "description": "Server-Sent Events, je Zeile ein StreamEvent"}}
@@ -85,11 +87,20 @@ def require_admin(user: CurrentUser) -> None:
 
 
 @router.get("/health")
-def health(tutor: CurrentTutor) -> Health:
+def health(tutor: CurrentTutor, queue: CurrentQueue) -> Health:
     """Antwortet auch bei Störungen mit 200, damit ein ausgeschalteter GPU-PC den Container nicht stoppt."""
+    started = time.monotonic()
     ollama = check_service(lambda: describe_models(tutor.ollama.missing_models()))
+    is_slow = time.monotonic() - started > SLOW_SECONDS
     qdrant = check_service(lambda: f"{tutor.store.count()} Chunks")
-    return Health(ok=ollama.ok and qdrant.ok, model=tutor.settings.llm_model, ollama=ollama, qdrant=qdrant)
+    is_ok = ollama.ok and qdrant.ok
+    if not is_ok:
+        status = "offline"
+    elif queue.is_waiting():
+        status = "waiting"
+    else:
+        status = "slow" if is_slow else "ready"
+    return Health(ok=is_ok, status=status, model=tutor.settings.llm_model, ollama=ollama, qdrant=qdrant)
 
 
 def check_service(check: Callable[[], str]) -> ServiceHealth:

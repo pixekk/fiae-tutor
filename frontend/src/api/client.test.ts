@@ -43,10 +43,10 @@ describe('parseEvents', () => {
 describe('api', () => {
   it('macht aus einem Fehlerereignis einen ApiError', async () => {
     const body = streamOf(
-      'data: {"event":{"type":"error","code":"model_offline","message":"Offline"}}\n\n',
+      'data: {"event":{"type":"error","code":"ollama_offline","message":"Offline"}}\n\n',
     )
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(body)))
-    await expect(chat()).rejects.toMatchObject({ code: 'model_offline', message: 'Offline' })
+    await expect(chat()).rejects.toMatchObject({ code: 'ollama_offline', message: 'Offline' })
   })
 
   it('reicht die Statistik im letzten Ereignis durch', async () => {
@@ -64,9 +64,12 @@ describe('api', () => {
   })
 
   it('übernimmt die Meldung des Servers', async () => {
-    const response = Response.json({ code: 'rate_limited', message: 'Zu viele' }, { status: 429 })
+    const response = Response.json(
+      { code: 'rate_limited', message: 'Zu viele', retry_after: 7 },
+      { status: 429 },
+    )
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response))
-    await expect(chat()).rejects.toEqual(new ApiError('rate_limited', 'Zu viele'))
+    await expect(chat()).rejects.toEqual(new ApiError('rate_limited', 'Zu viele', 7))
   })
 
   it('erkennt eine abgelaufene Anmeldung an der Umleitung', async () => {

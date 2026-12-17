@@ -27,5 +27,7 @@ class RateLimiter:
                 recent.popleft()
             if len(recent) >= self.limit:
                 wait = int(recent[0] + WINDOW_SECONDS - now) + 1
-                raise TutorError(f"Zu viele Anfragen. Bitte warte {wait} Sekunden.", code="rate_limited")
+                raise TutorError(
+                    f"Zu viele Anfragen. Bitte warte {wait} Sekunden.", code="rate_limited", retry_after=wait
+                )
             recent.append(now)

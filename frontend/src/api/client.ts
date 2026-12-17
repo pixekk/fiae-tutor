@@ -17,6 +17,7 @@ export class ApiError extends Error {
   constructor(
     readonly code: string,
     message: string,
+    readonly retryAfter: number | null = null,
   ) {
     super(message)
   }
@@ -45,7 +46,9 @@ async function send(path: string, init: RequestInit = {}): Promise<Response> {
 
 async function readError(response: Response): Promise<ApiError> {
   const body = await response.json().catch(() => null)
-  if (typeof body?.message === 'string') return new ApiError(body.code, body.message)
+  if (typeof body?.message === 'string') {
+    return new ApiError(body.code, body.message, body.retry_after ?? null)
+  }
   if (response.status === 422) return new ApiError('invalid', 'Die Eingabe ist zu lang oder leer.')
   return new ApiError('error', `Der Server antwortet nicht richtig (Status ${response.status}).`)
 }
@@ -87,7 +90,9 @@ async function* streamPost(
 ): AsyncGenerator<StreamEvent> {
   const response = await post(path, body, signal)
   for await (const event of parseEvents(response.body!)) {
-    if (event.type === 'error') throw new ApiError(event.code, event.message)
+    if (event.type === 'error') {
+      throw new ApiError(event.code, event.message, event.retry_after ?? null)
+    }
     yield event
     if (event.type === 'done') return
   }

@@ -136,7 +136,7 @@ def test_offline_model_during_the_check(indexed, fake_ollama):
     indexed.rag.ollama = Ollama(indexed.settings, httpx.MockTransport(offline_for_check))
     with pytest.raises(TutorError) as error:
         run(indexed)
-    assert error.value.code == "model_offline"
+    assert error.value.code == "ollama_offline"
 
 
 def statements(text: str) -> list[str]:

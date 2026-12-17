@@ -35,6 +35,7 @@ describe('ChatComposer', () => {
     answerStepwise()
     vi.spyOn(api, 'health').mockResolvedValue({
       ok: true,
+      status: 'ready',
       model: 'igel',
       ollama: { ok: true, message: '' },
       qdrant: { ok: true, message: '' },

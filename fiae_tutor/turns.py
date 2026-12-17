@@ -13,6 +13,8 @@ from .ollama import Message, Ollama, TokenStats
 REQUEST_RUNNING = "Bitte warte, bis deine letzte Antwort fertig ist."
 QUEUE_FULL = "Gerade warten zu viele Anfragen. Bitte versuche es in einer Minute noch einmal."
 
+QUEUE_FULL_SECONDS = 60
+
 
 @dataclass(eq=False)
 class Turn:
@@ -35,7 +37,7 @@ class FairQueue:
                 raise TutorError(REQUEST_RUNNING, code="request_running")
             waiting = sum(not turn.ready.is_set() for turn in self.admitted.values())
             if self.active and waiting >= self.max_waiting:
-                raise TutorError(QUEUE_FULL, code="queue_full")
+                raise TutorError(QUEUE_FULL, code="queue_full", retry_after=QUEUE_FULL_SECONDS)
             self.admitted[user] = self.enter(user)
             return self.admitted[user]
 
@@ -76,6 +78,10 @@ class FairQueue:
             rounds = chain.from_iterable(zip_longest(*self.waiting.values()))
             order = [waiting for waiting in rounds if waiting]
             return order.index(turn) + 1 if turn in order else 0
+
+    def is_waiting(self) -> bool:
+        with self.lock:
+            return bool(self.waiting)
 
     @contextmanager
     def wait_for(self, turn: Turn) -> Iterator[None]:

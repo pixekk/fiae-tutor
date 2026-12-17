@@ -234,9 +234,10 @@ def test_answer_has_sources_and_context(tutor, material, fake_ollama):
 def test_unrelated_question_never_reaches_the_model(tutor, material, fake_ollama):
     run_ingest(tutor)
     fake_ollama.chats.clear()
-    answer = tutor.rag.ask("Kuchenrezept Schokolade")
-    assert "".join(answer.tokens) == f"{NO_ANSWER} Formuliere die Frage konkreter."
-    assert answer.sources == []
+    with pytest.raises(TutorError) as error:
+        tutor.rag.ask("Kuchenrezept Schokolade")
+    assert error.value.code == "no_sources"
+    assert error.value.message == f"{NO_ANSWER} Formuliere die Frage konkreter."
     assert fake_ollama.chats == []
 
 
@@ -279,7 +280,8 @@ def test_dense_mode_still_refuses_weak_hits(tutor, material):
     run_ingest(tutor)
     tutor.settings.min_score = 0.99
     tutor.settings.retrieval_mode = "dense"
-    assert tutor.rag.ask("Vollsicherung").sources == []
+    with pytest.raises(TutorError, match=NO_ANSWER):
+        tutor.rag.ask("Vollsicherung")
 
 
 @pytest.mark.parametrize(

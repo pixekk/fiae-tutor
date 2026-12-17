@@ -50,7 +50,7 @@ def encode(events: Generator[Event]) -> Iterator[str]:
             for event in events:
                 yield to_sse(event)
     except TutorError as error:
-        yield to_sse(ErrorEvent(code=error.code, message=error.message))
+        yield to_sse(ErrorEvent(code=error.code, message=error.message, retry_after=error.retry_after))
     except Exception as error:  # noqa: BLE001
         logger.error("Antwort abgebrochen: %s", describe_safely(error))
         yield to_sse(ErrorEvent(code="error", message="Unerwarteter Fehler. Bitte versuche es noch einmal."))

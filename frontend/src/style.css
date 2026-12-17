@@ -18,6 +18,7 @@
   --red: #b4232f;
   --red-soft: #fbeaec;
   --green: #17704a;
+  --yellow: #b7791f;
   --blue: #1d5fbf;
   --amber: #8f4d00;
 }
@@ -37,6 +38,7 @@
   --red: #ff9aa2;
   --red-soft: #32191e;
   --green: #8fdcb4;
+  --yellow: #f2c94c;
   --blue: #8cc4ff;
   --amber: #f0c084;
 }
@@ -54,6 +56,7 @@
   --color-red: var(--red);
   --color-red-soft: var(--red-soft);
   --color-green: var(--green);
+  --color-yellow: var(--yellow);
   --font-sans: 'Inter Variable', sans-serif;
   --font-mono: 'JetBrains Mono Variable', monospace;
 }

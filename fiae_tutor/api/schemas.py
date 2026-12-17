@@ -22,6 +22,7 @@ class ApiModel(BaseModel):
 class ApiError(ApiModel):
     code: str
     message: str
+    retry_after: int | None = Field(default=None, description="Sekunden bis zum nächsten sinnvollen Versuch")
 
 
 class SearchFilters(ApiModel):
@@ -147,6 +148,7 @@ class ErrorEvent(ApiModel):
     type: Literal["error"] = "error"
     code: str
     message: str
+    retry_after: int | None = None
 
 
 class ChatStats(ApiModel):
@@ -203,6 +205,9 @@ class ServiceHealth(ApiModel):
 
 class Health(ApiModel):
     ok: bool
+    status: Literal["ready", "slow", "waiting", "offline"] = Field(
+        description="slow: Ollama antwortet zäh, waiting: vor dem Modell warten Anfragen"
+    )
     model: str
     ollama: ServiceHealth
     qdrant: ServiceHealth
