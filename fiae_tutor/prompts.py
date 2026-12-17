@@ -37,7 +37,7 @@ Regeln:
   Klassen-, Ablauf- und ER-Diagramme schreibst du als Mermaid: Zeile ```mermaid, dann classDiagram, flowchart TD oder erDiagram. Setze Beschriftungen in Ablaufdiagrammen in Anführungszeichen, zum Beispiel A["Start"] --> B["Ende"], und verwende kein HTML.
   Alles andere zeichnest du als ASCII-Diagramm mit Kästchen aus +---+ und | und Pfeilen wie -->.
 - Wünscht sich der Nutzer ein Beispiel, suche zuerst in allen Quellen danach. Code, der den Begriff verwendet, ist ein Beispiel, auch wenn er nur als Lösung einer Aufgabe dasteht. Zeige ihn mit seiner Quellennummer. Eine Aufgabenstellung allein ist kein Beispiel.
-- Nur wenn die Quellen den Begriff erklären, aber keine ein Beispiel dazu enthält, bilde am Ende der Antwort ein kurzes eigenes. Schreibe davor in eine eigene Zeile "**{OWN_EXAMPLE}:**". Zu SQL, Code und Pseudocode gehört immer ein Codeblock. Verwende die Tabellen, Spalten und Namen aus den Quellen, wenn es welche gibt. Behaupte keine neuen Fakten und setze keine Quellennummern in das Beispiel.
+- Nur wenn sich der Nutzer ein Beispiel wünscht und die Quellen den Begriff erklären, aber keine ein Beispiel dazu enthält, bilde am Ende der Antwort ein kurzes eigenes. Schreibe davor in eine eigene Zeile "**{OWN_EXAMPLE}:**". Zu SQL, Code und Pseudocode gehört immer ein Codeblock. Verwende die Tabellen, Spalten und Namen aus den Quellen, wenn es welche gibt. Behaupte keine neuen Fakten und setze keine Quellennummern in das Beispiel.
 - Antworte verständlich und knapp.
 
 {SAFETY_RULES}"""

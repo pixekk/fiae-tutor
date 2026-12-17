@@ -185,7 +185,7 @@ def wants_example(question: str) -> bool:
 
 def code_examples(question: str, sources: list[Chunk]) -> list[int]:
     """Nummern der Quellen mit Code, der ein Wort der Frage enthält. Leer, wenn kein Beispiel gewünscht ist."""
-    if not wants_example(question):
+    if "beispiel" not in question.lower():
         return []
     words = set(tokenize(EXAMPLE_WORD.sub(" ", question)))
     return [

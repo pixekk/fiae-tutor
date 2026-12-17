@@ -135,8 +135,9 @@ def test_prompt_names_sources_with_matching_code(tutor, fake_ollama):
     prompt = fake_ollama.chats[-1]["messages"][-1]["content"].split("</frage>")[1]
     assert "Code aus den Unterlagen steht in" in prompt and f"[{number}]" in prompt
 
-    assert "".join(tutor.rag.ask("Was ist ein INNER JOIN?").tokens) == fake_ollama.reply
-    assert fake_ollama.chats[-1]["messages"][-1]["content"].endswith("</frage>")
+    for question in ("Was ist ein INNER JOIN?", "Zeige den INNER JOIN als Bild"):
+        assert "".join(tutor.rag.ask(question).tokens) == fake_ollama.reply
+        assert fake_ollama.chats[-1]["messages"][-1]["content"].endswith("</frage>")
 
 
 def test_every_term_gets_its_own_code(tutor, fake_ollama):
@@ -250,9 +251,13 @@ def test_live_join_comparison(live_tutor, thorough):
     ],
 )
 def test_live_picture_becomes_a_diagram(live_tutor, question, sign, thorough):
-    add_files(live_tutor, {"klassen.md": CLASS_NOTES, "schichten.md": LAYER_NOTES})
+    add_files(
+        live_tutor,
+        {"klassen.md": CLASS_NOTES, "schichten.md": LAYER_NOTES, SOLUTION_FILE: JOIN_SOLUTION},
+    )
     answer = ask(live_tutor, question, thorough)
     assert "Bilder kann ich nicht erzeugen" in answer
     assert sign in answer
     assert answer.count("```") == 2
     assert "steht nichts in den Unterlagen" not in answer
+    assert OWN_EXAMPLE not in answer

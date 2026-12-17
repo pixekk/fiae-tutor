@@ -12,7 +12,10 @@ const store = usePresenceStore()
   >
     <Users class="size-4 shrink-0" aria-hidden="true" />
     <span>
-      {{ store.count.online }} online<span v-if="store.count.busy" class="hidden sm:inline">
+      {{ store.count.online }} online<span
+        v-if="store.count.busy"
+        class="hidden sm:inline lg:hidden xl:inline"
+      >
         · {{ store.count.busy }} {{ store.count.busy === 1 ? 'antwortet' : 'antworten' }}</span
       >
     </span>
