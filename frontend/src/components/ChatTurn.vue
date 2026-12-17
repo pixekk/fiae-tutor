@@ -5,6 +5,7 @@ import { isSourcesPanelOpen } from '@/lib/sourcesPanel'
 import { formatStats } from '@/lib/stats'
 import type { Turn } from '@/stores/chat'
 import SourceChip from './SourceChip.vue'
+import ThoroughSteps from './ThoroughSteps.vue'
 
 const props = defineProps<{ turn: Turn; isActive: boolean; isSelected: boolean }>()
 const emit = defineEmits<{ retry: []; select: [] }>()
@@ -42,12 +43,16 @@ async function showCitation(event: MouseEvent): Promise<void> {
       >
         {{ turn.question }}
       </h2>
-      <p v-if="isActive && !turn.answer" class="searching text-muted" role="status">
+      <ThoroughSteps v-if="isActive && !turn.answer && turn.step" :step="turn.step" />
+      <p v-else-if="isActive && !turn.answer" class="searching text-muted" role="status">
         {{ turn.sources.length ? 'Schreibt die Antwort' : 'Sucht in den Unterlagen' }}
       </p>
       <!-- eslint-disable-next-line vue/no-v-html -->
       <div v-if="turn.answer" class="prose" @click="showCitation" v-html="html"></div>
       <div class="text-muted mt-3 flex flex-wrap items-center gap-x-4 text-xs tabular-nums">
+        <p v-if="turn.check?.total">
+          Geprüft: {{ turn.check.supported }} von {{ turn.check.total }} Aussagen belegt
+        </p>
         <p v-if="turn.stats" class="sm:hidden">{{ formatStats(turn.stats) }}</p>
         <button
           v-if="turn.sources.length"

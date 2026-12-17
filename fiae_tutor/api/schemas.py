@@ -9,6 +9,7 @@ from ..config import Beruf
 from ..models import Chunk, Filters
 from ..ollama import TokenStats
 from ..quiz import Grade
+from ..rag import Step
 
 
 class ApiModel(BaseModel):
@@ -40,6 +41,7 @@ class ChatRequest(ApiModel):
     question: str = Field(min_length=1, max_length=4000)
     history: list[ChatMessage] = Field(default=[], max_length=20)
     filters: SearchFilters = SearchFilters()
+    thorough: bool = Field(default=False, description="Teilfragen suchen und die Antwort prüfen lassen")
 
 
 class ExamRequest(ApiModel):
@@ -119,6 +121,11 @@ class ExamGrade(ApiModel, Grade):
     solution: Solution | None
 
 
+class StepEvent(ApiModel):
+    type: Literal["step"] = "step"
+    step: Step
+
+
 class SourcesEvent(ApiModel):
     type: Literal["sources"] = "sources"
     sources: list[Source]
@@ -145,15 +152,23 @@ class ChatStats(ApiModel):
         return cls(**vars(stats)) if stats.is_complete else None
 
 
+class AnswerCheck(ApiModel):
+    supported: int
+    total: int
+
+
 class DoneEvent(ApiModel):
     type: Literal["done"] = "done"
     stats: ChatStats | None = None
+    check: AnswerCheck | None = None
 
 
 class StreamEvent(ApiModel):
     """Ein Ereignis im SSE-Strom. type sagt, welche Felder folgen."""
 
-    event: Annotated[SourcesEvent | TokenEvent | ErrorEvent | DoneEvent, Field(discriminator="type")]
+    event: Annotated[
+        StepEvent | SourcesEvent | TokenEvent | ErrorEvent | DoneEvent, Field(discriminator="type")
+    ]
 
 
 class Session(ApiModel):

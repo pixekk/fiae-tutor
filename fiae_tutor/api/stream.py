@@ -8,10 +8,10 @@ from fastapi.responses import StreamingResponse
 from starlette.types import Receive, Scope, Send
 
 from ..errors import TutorError, describe_safely
-from .schemas import DoneEvent, ErrorEvent, SourcesEvent, StreamEvent, TokenEvent
+from .schemas import DoneEvent, ErrorEvent, SourcesEvent, StepEvent, StreamEvent, TokenEvent
 
 logger = logging.getLogger(__name__)
-Event = SourcesEvent | TokenEvent | ErrorEvent | DoneEvent
+Event = StepEvent | SourcesEvent | TokenEvent | ErrorEvent | DoneEvent
 
 
 class EventStream(StreamingResponse):

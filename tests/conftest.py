@@ -4,6 +4,7 @@ Alle Texte sind für die Tests frei erfunden. Bitte niemals Inhalte aus data/ hi
 """
 
 import json
+import re
 import zlib
 from pathlib import Path
 
@@ -55,23 +56,38 @@ class FakeOllama:
         self.intent_calls: list[dict] = []
         self.embedded: list[str] = []
         self.chats: list[dict] = []
+        self.calls: list[str] = []
+        self.subquestions: list[str] = []
+        self.unsupported: set[int] = set()
 
     def handle(self, request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content) if request.content else {}
+        if request.url.path in ("/api/embed", "/api/chat"):
+            self.calls.append(request.url.path)
         if request.url.path == "/api/embed":
             self.embedded += body["input"]
             return httpx.Response(200, json={"embeddings": [self.vector(text) for text in body["input"]]})
         if request.url.path == "/api/chat":
             reply = self.reply
-            if "intent" in body.get("format", {}).get("properties", {}):
+            fields = body.get("format", {}).get("properties", {})
+            if "intent" in fields:
                 self.intent_calls.append(body)
                 reply = json.dumps({"intent": self.intent})
             else:
                 self.chats.append(body)
+            if "questions" in fields:
+                reply = json.dumps({"questions": self.subquestions})
+            if "verdicts" in fields:
+                reply = json.dumps({"verdicts": self.verdicts(body["messages"][-1]["content"])})
             events = [{"message": {"content": character}} for character in reply]
             events.append({"message": {"content": ""}, "done": True} | self.stats)
             return httpx.Response(200, text="\n".join(json.dumps(event) for event in events))
         return httpx.Response(200, json={"models": [{"name": "gemma4:12b"}, {"name": "bge-m3:latest"}]})
+
+    def verdicts(self, prompt: str) -> list[dict]:
+        answer = prompt.split("<antwort>")[1]
+        numbers = [int(number) for number in re.findall(r"^(\d+): ", answer, re.MULTILINE)]
+        return [{"number": number, "supported": number not in self.unsupported} for number in numbers]
 
     @staticmethod
     def vector(text: str) -> list[float]:

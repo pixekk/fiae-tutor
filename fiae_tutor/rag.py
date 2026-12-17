@@ -3,14 +3,18 @@
 import logging
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from typing import Literal
+
+from pydantic import BaseModel, Field, ValidationError
 
 from .bm25 import is_term_question
+from .checking import CheckResult, check_answer
 from .config import Settings
-from .guard import guard_stream
-from .intent import detect_intent, fixed_reply
+from .guard import guard_stream, guard_text
+from .intent import REFUSAL, detect_intent, fixed_reply
 from .models import Chunk, Filters, SearchResult
 from .ollama import Message, Ollama, TokenStats
-from .prompts import NO_ANSWER, answer_messages, rewrite_messages
+from .prompts import NO_ANSWER, answer_messages, rewrite_messages, split_messages
 from .retrieval import Retriever, fuse
 
 logger = logging.getLogger(__name__)
@@ -22,6 +26,13 @@ HISTORY_CHARS = 1000
 TIP = "Formuliere die Frage konkreter."
 TIP_WITH_FILTERS = "Formuliere die Frage konkreter oder entferne Filter."
 
+Step = Literal["subquestions", "sources", "check"]
+MAX_SUBQUESTIONS = 3
+
+
+class Subquestions(BaseModel):
+    questions: list[str] = Field(min_length=1, max_length=MAX_SUBQUESTIONS)
+
 
 @dataclass
 class Answer:
@@ -30,6 +41,7 @@ class Answer:
     tokens: Iterator[str]
     # Erst vollständig, wenn tokens komplett gelesen ist.
     stats: TokenStats = field(default_factory=TokenStats)
+    check: CheckResult | None = None
 
 
 class RagPipeline:
@@ -39,12 +51,28 @@ class RagPipeline:
         self.ollama = ollama
 
     def ask(
-        self, question: str, history: list[Message] | None = None, filters: Filters | None = None
+        self,
+        question: str,
+        history: list[Message] | None = None,
+        filters: Filters | None = None,
+        thorough: bool = False,
     ) -> Answer:
+        *_, answer = self.run(question, history, filters, thorough)
+        return answer
+
+    def run(
+        self,
+        question: str,
+        history: list[Message] | None = None,
+        filters: Filters | None = None,
+        thorough: bool = False,
+    ) -> Iterator[Step | Answer]:
+        """Liefert zuletzt die Antwort, im Modus „Gründlich“ davor die Arbeitsschritte."""
         intent = detect_intent(question, self.ollama, is_follow_up=bool(history))
         reply = fixed_reply(intent, question, self.settings.about_text)
         if reply:
-            return Answer(question, [], iter([reply]))
+            yield Answer(question, [], iter([reply]))
+            return
 
         tip = TIP_WITH_FILTERS if filters and filters.active() else TIP
         history = [
@@ -57,20 +85,56 @@ class RagPipeline:
         if history:
             query = self.ollama.complete(rewrite_messages(question, history)).strip() or question
 
-        sources = self.find_sources([query], question, filters)
+        queries = [query]
+        if thorough:
+            yield "subquestions"
+            queries = self.split_question(query)
+            yield "sources"
+        sources = self.find_sources(queries, question, filters, rerank=False if thorough else None)
         if not sources:
-            return Answer(query, [], iter([f"{NO_ANSWER} {tip}"]))
+            yield Answer(query, [], iter([f"{NO_ANSWER} {tip}"]))
+            return
 
         stats = TokenStats()
         tokens = self.ollama.stream(answer_messages(question, sources, history), stats=stats)
-        return Answer(query, sources, add_tip(guard_stream(tokens), tip), stats)
+        if not thorough:
+            yield Answer(query, sources, add_tip(guard_stream(tokens), tip), stats)
+            return
+        yield "check"
+        answer = Answer(query, sources, iter(()), stats)
+        answer.tokens = self.draft_and_check(answer, tokens, tip)
+        yield answer
 
-    def find_sources(self, queries: list[str], question: str, filters: Filters | None) -> list[Chunk]:
+    def split_question(self, query: str) -> list[str]:
+        reply = self.ollama.complete(split_messages(query), Subquestions.model_json_schema())
+        try:
+            questions = Subquestions.model_validate_json(reply).questions
+        except ValidationError:
+            return [query]
+        return list(dict.fromkeys(question.strip() for question in questions if question.strip())) or [query]
+
+    def draft_and_check(self, answer: Answer, tokens: Iterator[str], tip: str) -> Iterator[str]:
+        draft = guard_text("".join(tokens)).strip()
+        if draft == NO_ANSWER:
+            yield f"{NO_ANSWER} {tip}"
+        elif draft == REFUSAL:
+            yield draft
+        else:
+            text, answer.check = check_answer(draft, answer.sources, self.ollama)
+            yield text
+
+    def find_sources(
+        self, queries: list[str], question: str, filters: Filters | None, rerank: bool | None
+    ) -> list[Chunk]:
         vectors = self.retriever.embed_queries([*queries, question])
 
         def search(query: str) -> SearchResult:
             return self.retriever.search(
-                query, filters, vector=vectors.get(query), with_solutions=is_term_question(query)
+                query,
+                filters,
+                rerank=rerank,
+                vector=vectors.get(query),
+                with_solutions=is_term_question(query),
             )
 
         results = [search(query) for query in queries]

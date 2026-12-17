@@ -168,6 +168,13 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AnswerCheck */
+        AnswerCheck: {
+            /** Supported */
+            supported: number;
+            /** Total */
+            total: number;
+        };
         /** ApiError */
         ApiError: {
             /** Code */
@@ -196,6 +203,12 @@ export interface components {
             history: components["schemas"]["ChatMessage"][];
             /** @default {} */
             filters: components["schemas"]["SearchFilters"];
+            /**
+             * Thorough
+             * @description Teilfragen suchen und die Antwort prüfen lassen
+             * @default false
+             */
+            thorough: boolean;
         };
         /** ChatStats */
         ChatStats: {
@@ -217,6 +230,7 @@ export interface components {
              */
             type: "done";
             stats: components["schemas"]["ChatStats"] | null;
+            check: components["schemas"]["AnswerCheck"] | null;
         };
         /** ErrorEvent */
         ErrorEvent: {
@@ -458,13 +472,26 @@ export interface components {
             /** Sources */
             sources: components["schemas"]["Source"][];
         };
+        /** StepEvent */
+        StepEvent: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "step";
+            /**
+             * Step
+             * @enum {string}
+             */
+            step: "subquestions" | "sources" | "check";
+        };
         /**
          * StreamEvent
          * @description Ein Ereignis im SSE-Strom. type sagt, welche Felder folgen.
          */
         StreamEvent: {
             /** Event */
-            event: components["schemas"]["SourcesEvent"] | components["schemas"]["TokenEvent"] | components["schemas"]["ErrorEvent"] | components["schemas"]["DoneEvent"];
+            event: components["schemas"]["StepEvent"] | components["schemas"]["SourcesEvent"] | components["schemas"]["TokenEvent"] | components["schemas"]["ErrorEvent"] | components["schemas"]["DoneEvent"];
         };
         /** TokenEvent */
         TokenEvent: {

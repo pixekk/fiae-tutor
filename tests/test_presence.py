@@ -81,13 +81,13 @@ def test_several_tabs_count_once_and_only_numbers_are_sent(api):
 
 def test_chat_counts_as_busy_until_it_ends(api, tutor, monkeypatch):
     seen = []
-    ask = tutor.rag.ask
+    run = tutor.rag.run
 
     def spy(*args):
         seen.append(api.state.presence.busy)
-        return ask(*args)
+        return run(*args)
 
-    monkeypatch.setattr(tutor.rag, "ask", spy)
+    monkeypatch.setattr(tutor.rag, "run", spy)
     TestClient(api).post("/api/chat", json={"question": "Router"})
     assert seen == [1]
     assert api.state.presence.busy == 0
@@ -123,6 +123,6 @@ def test_busy_drops_after_an_error(api, tutor, monkeypatch):
     def fail(*args):
         raise ValueError
 
-    monkeypatch.setattr(tutor.rag, "ask", fail)
+    monkeypatch.setattr(tutor.rag, "run", fail)
     TestClient(api).post("/api/chat", json={"question": "Router"})
     assert api.state.presence.busy == 0

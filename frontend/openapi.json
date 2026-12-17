@@ -440,6 +440,24 @@
   },
   "components": {
     "schemas": {
+      "AnswerCheck": {
+        "properties": {
+          "supported": {
+            "type": "integer",
+            "title": "Supported"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "supported",
+          "total"
+        ],
+        "title": "AnswerCheck"
+      },
       "ApiError": {
         "properties": {
           "code": {
@@ -501,6 +519,12 @@
           "filters": {
             "$ref": "#/components/schemas/SearchFilters",
             "default": {}
+          },
+          "thorough": {
+            "type": "boolean",
+            "title": "Thorough",
+            "description": "Teilfragen suchen und die Antwort prüfen lassen",
+            "default": false
           }
         },
         "type": "object",
@@ -550,12 +574,23 @@
                 "type": "null"
               }
             ]
+          },
+          "check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnswerCheck"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
         "required": [
           "type",
-          "stats"
+          "stats",
+          "check"
         ],
         "title": "DoneEvent"
       },
@@ -1251,10 +1286,38 @@
         ],
         "title": "SourcesEvent"
       },
+      "StepEvent": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "step",
+            "title": "Type",
+            "default": "step"
+          },
+          "step": {
+            "type": "string",
+            "enum": [
+              "subquestions",
+              "sources",
+              "check"
+            ],
+            "title": "Step"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "step"
+        ],
+        "title": "StepEvent"
+      },
       "StreamEvent": {
         "properties": {
           "event": {
             "oneOf": [
+              {
+                "$ref": "#/components/schemas/StepEvent"
+              },
               {
                 "$ref": "#/components/schemas/SourcesEvent"
               },
@@ -1275,6 +1338,7 @@
                 "done": "#/components/schemas/DoneEvent",
                 "error": "#/components/schemas/ErrorEvent",
                 "sources": "#/components/schemas/SourcesEvent",
+                "step": "#/components/schemas/StepEvent",
                 "token": "#/components/schemas/TokenEvent"
               }
             }

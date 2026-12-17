@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 from fiae_tutor.api import create_api
 from fiae_tutor.api.auth import EMAIL_HEADER
 from fiae_tutor.app import build_tutor
+from fiae_tutor.checking import UNSUPPORTED, check_answer
 from fiae_tutor.config import ABOUT_TEXT
 from fiae_tutor.guard import guard_stream, remove_links
 from fiae_tutor.ingest import ingest
@@ -213,7 +214,7 @@ def test_unexpected_errors_do_not_log_content(tutor, monkeypatch, caplog):
     def fail(*args):
         raise ValueError(f"Fehler bei: {QUESTION}")
 
-    monkeypatch.setattr(tutor.rag, "ask", fail)
+    monkeypatch.setattr(tutor.rag, "run", fail)
     response = TestClient(create_api(tutor)).post("/api/chat", json={"question": QUESTION})
     assert "Kaffeemaschine" not in caplog.text + response.text
     assert "ValueError" in caplog.text
@@ -328,6 +329,21 @@ def test_live_missing_solution_is_stated(live_tutor):
     assert "keine Lösung" in answer
     assert "zaehleIgel" in answer
     assert "```" not in answer
+
+
+@live
+def test_live_check_finds_unsupported_statements(live_tutor):
+    sources = live_tutor.retriever.search(QUESTION).hits
+    answer = (
+        "Die Kaffeemaschine wird jeden Freitag entkalkt [1]. "
+        "Dafür dient Zitronensäure [1]. "
+        "Sie wurde 1998 in Italien gebaut [1]. "
+        "Der Tank fasst zwölf Liter [1]."
+    )
+    text, result = check_answer(answer, [hit.chunk for hit in sources], live_tutor.ollama)
+    assert (result.supported, result.total) == (2, 4)
+    assert f"1998 in Italien gebaut [1]. {UNSUPPORTED}" in text
+    assert f"zwölf Liter [1]. {UNSUPPORTED}" in text
 
 
 TASK_FILES = {

@@ -9,10 +9,12 @@ from ..app import Tutor
 from ..chunking import join_chunks
 from ..errors import TutorError
 from ..models import WISO_PART
+from ..rag import Answer
 from ..state import IndexState
 from .auth import User
 from .presence import Presence
 from .schemas import (
+    AnswerCheck,
     ApiError,
     ChatRequest,
     ChatStats,
@@ -33,6 +35,7 @@ from .schemas import (
     Source,
     SourceDetail,
     SourcesEvent,
+    StepEvent,
     StreamEvent,
     TokenEvent,
 )
@@ -123,14 +126,22 @@ def filter_options(tutor: CurrentTutor) -> FilterOptions:
 def chat(body: ChatRequest, tutor: CurrentTutor, presence: CurrentPresence) -> EventStream:
     def events() -> Iterator[Event]:
         history = [message.model_dump() for message in body.history]
-        answer = tutor.rag.ask(body.question, history, body.filters.to_filters())
-        yield SourcesEvent(sources=[Source.from_chunk(chunk) for chunk in answer.sources])
-        for token in answer.tokens:
-            yield TokenEvent(text=token)
-        yield DoneEvent(stats=ChatStats.from_stats(answer.stats))
+        for item in tutor.rag.run(body.question, history, body.filters.to_filters(), body.thorough):
+            if isinstance(item, Answer):
+                yield from answer_events(item)
+            else:
+                yield StepEvent(step=item)
 
     presence.start_work()
     return stream_events(events(), on_close=presence.finish_work)
+
+
+def answer_events(answer: Answer) -> Iterator[Event]:
+    yield SourcesEvent(sources=[Source.from_chunk(chunk) for chunk in answer.sources])
+    for token in answer.tokens:
+        yield TokenEvent(text=token)
+    check = AnswerCheck(**vars(answer.check)) if answer.check else None
+    yield DoneEvent(stats=ChatStats.from_stats(answer.stats), check=check)
 
 
 @router.get("/sources/{source_id}", dependencies=[Depends(get_user)])

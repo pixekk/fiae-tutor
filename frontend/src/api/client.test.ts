@@ -19,7 +19,8 @@ async function collect<T>(events: AsyncIterable<T>): Promise<T[]> {
 
 function chat() {
   const filters = { part: null, year: null }
-  return collect(api.chat({ question: 'x', history: [], filters }, new AbortController().signal))
+  const body = { question: 'x', history: [], filters, thorough: false }
+  return collect(api.chat(body, new AbortController().signal))
 }
 
 afterEach(() => vi.unstubAllGlobals())

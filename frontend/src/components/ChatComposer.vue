@@ -52,8 +52,15 @@ function submitOnEnter(event: KeyboardEvent): void {
     <p v-if="isWaitingForOthers" class="text-muted mb-2.5 text-sm" role="status">
       Anderer Nutzer wird gerade bedient, deine Antwort kann etwas dauern
     </p>
-    <div class="mb-2.5 flex items-center">
+    <div class="mb-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5">
       <FilterBar class="opens-up" />
+      <label
+        class="flex min-h-11 cursor-pointer items-center gap-2 text-sm"
+        title="Sucht in Teilfragen und prüft die Antwort. Dauert länger."
+      >
+        <input v-model="chat.isThorough" type="checkbox" role="switch" class="switch" />
+        Gründlich
+      </label>
       <p
         v-if="latestStats"
         class="text-muted ml-auto hidden text-xs whitespace-nowrap tabular-nums sm:block"
@@ -108,3 +115,42 @@ function submitOnEnter(event: KeyboardEvent): void {
     </div>
   </form>
 </template>
+
+<style scoped>
+.switch {
+  position: relative;
+  flex-shrink: 0;
+  width: 2.25rem;
+  height: 1.25rem;
+  border: 1px solid var(--muted);
+  border-radius: 1rem;
+  background: var(--sunken);
+  appearance: none;
+  cursor: pointer;
+  transition:
+    background-color 150ms,
+    border-color 150ms;
+}
+
+.switch::after {
+  content: '';
+  position: absolute;
+  inset: 0.125rem auto 0.125rem 0.125rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--muted);
+  transition:
+    translate 150ms,
+    background-color 150ms;
+}
+
+.switch:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.switch:checked::after {
+  background: var(--on-accent);
+  translate: 1rem;
+}
+</style>

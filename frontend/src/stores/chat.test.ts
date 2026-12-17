@@ -27,7 +27,7 @@ describe('chat', () => {
       { type: 'sources', sources: [source] },
       { type: 'token', text: 'Ein ' },
       { type: 'token', text: 'Switch [1]' },
-      { type: 'done', stats },
+      { type: 'done', stats, check: null },
     )
     const chat = useChatStore()
     await chat.ask('Was ist ein Switch?', filters)
@@ -59,6 +59,28 @@ describe('chat', () => {
       { role: 'user', content: 'Erste' },
       { role: 'assistant', content: 'Antwort' },
     ])
+  })
+
+  it('merkt sich im Modus „Gründlich“ Schritt und Prüfergebnis und wiederholt ihn gründlich', async () => {
+    const spy = reply(
+      { type: 'step', step: 'subquestions' },
+      { type: 'step', step: 'sources' },
+      { type: 'step', step: 'check' },
+      { type: 'token', text: 'Geprüfte Antwort' },
+      { type: 'done', stats, check: { supported: 3, total: 4 } },
+    )
+    const chat = useChatStore()
+    await chat.ask('Frage', filters)
+    expect(spy.mock.lastCall?.[0].thorough).toBe(false)
+
+    chat.isThorough = true
+    await chat.ask('Frage', filters)
+    expect(spy.mock.lastCall?.[0].thorough).toBe(true)
+    expect(chat.turns[1]).toMatchObject({ step: 'check', check: { supported: 3, total: 4 } })
+
+    chat.isThorough = false
+    await chat.retry(chat.turns[1]!.id, filters)
+    expect(spy.mock.lastCall?.[0].thorough).toBe(true)
   })
 
   it('ersetzt beim Wiederholen den fehlgeschlagenen Versuch', async () => {
