@@ -22,6 +22,19 @@ def api(tutor, material):
     return create_api(tutor)
 
 
+def chat_scope() -> dict:
+    return {
+        "type": "http",
+        "asgi": {"version": "3.0", "spec_version": "2.3"},
+        "http_version": "1.1",
+        "method": "POST",
+        "path": "/api/chat",
+        "raw_path": b"/api/chat",
+        "query_string": b"",
+        "headers": [(b"content-type", b"application/json")],
+    }
+
+
 async def post_chat_and_hang_up(api, question: str, after_chunks: int) -> list[bytes]:
     """Spielt einen Browser nach, der die Verbindung mitten in der Antwort trennt."""
     body = json.dumps({"question": question}).encode()
@@ -43,17 +56,7 @@ async def post_chat_and_hang_up(api, question: str, after_chunks: int) -> list[b
             gone.set()
             await asyncio.sleep(0.01)
 
-    scope = {
-        "type": "http",
-        "asgi": {"version": "3.0", "spec_version": "2.3"},
-        "http_version": "1.1",
-        "method": "POST",
-        "path": "/api/chat",
-        "raw_path": b"/api/chat",
-        "query_string": b"",
-        "headers": [(b"content-type", b"application/json")],
-    }
-    await api(scope, receive, send)
+    await api(chat_scope(), receive, send)
     return chunks
 
 

@@ -5,13 +5,15 @@ import json
 import threading
 import time
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
-from test_presence import ANNA, BEN, post_chat_and_hang_up
+from test_presence import ANNA, BEN, chat_scope, post_chat_and_hang_up
 
 from fiae_tutor.api import create_api, routes
 from fiae_tutor.errors import TutorError
 from fiae_tutor.ingest import ingest
+from fiae_tutor.ollama import Ollama
 from fiae_tutor.turns import QUEUE_FULL, REQUEST_RUNNING, FairQueue, QueuedOllama
 
 QUESTION = {"question": "Was macht ein Router im Netzwerk?"}
@@ -98,6 +100,7 @@ def test_limit_of_zero_still_serves_one_request():
 def test_rejections_have_clear_status_codes(api, tutor):
     client = TestClient(api)
     queue = api.state.queue
+    queue.patience = 0
     turn = queue.admit("anna@example.com")
     response = client.post("/api/chat", json=QUESTION, headers=ANNA)
     assert (response.status_code, response.json()["message"]) == (409, REQUEST_RUNNING)
@@ -151,9 +154,77 @@ def test_aborted_answer_frees_the_model(api, fake_ollama):
     assert api.state.queue.admitted == {}
 
 
+@pytest.mark.parametrize("phase", ["verdicts", "questions", "draft"])
+def test_hanging_up_stops_the_model_call_in_thorough_mode(api, tutor, fake_ollama, phase):
+    started, hung_up = threading.Event(), threading.Event()
+    sent = []
+    calls = []
+
+    class SlowReply(httpx.SyncByteStream):
+        def __iter__(self):
+            started.set()
+            assert hung_up.wait(5)
+            for number in range(1000):
+                sent.append(number)
+                yield b'{"message": {"content": "x"}}\n'
+
+    def handle(request):
+        fields = json.loads(request.content).get("format", {}).get("properties", {"draft": {}})
+        calls.append(request.url.path)
+        if request.url.path == "/api/chat" and phase in fields:
+            return httpx.Response(200, stream=SlowReply())
+        return fake_ollama.handle(request)
+
+    fake_ollama.subquestions = ["Was ist ein Router?"]
+    tutor.rag.ollama = Ollama(tutor.settings, httpx.MockTransport(handle))
+    queue = api.state.queue
+
+    async def hang_up_and_ask_again():
+        requests = iter([{"type": "http.request", "body": body, "more_body": False}])
+
+        async def receive():
+            request = next(requests, None)
+            if request:
+                return request
+            await asyncio.to_thread(started.wait, 5)
+            return {"type": "http.disconnect"}
+
+        async def send(message):
+            pass
+
+        async def ask_again():
+            await asyncio.to_thread(started.wait, 5)
+            turn = await asyncio.to_thread(queue.admit, "lokal")
+            assert queue.active is not turn
+            assert not queue.waits_for_others(turn)
+            hung_up.set()
+            assert await asyncio.to_thread(turn.ready.wait, 5)
+            queue.leave(turn)
+
+        await asyncio.gather(api(chat_scope(), receive, send), ask_again())
+
+    body = json.dumps(QUESTION | {"thorough": True}).encode()
+    asyncio.run(hang_up_and_ask_again())
+    assert len(sent) < 10
+    assert queue.active is None and queue.admitted == {}
+    assert api.state.presence.busy == 0
+
+
+def test_new_question_waits_briefly_for_the_hang_up():
+    queue = FairQueue(max_waiting=8, patience=5)
+    first = queue.admit("anna")
+    threading.Timer(0.05, queue.abandon, [first]).start()
+    second = queue.admit("anna")
+    assert queue.active is first
+    queue.leave(first)
+    assert queue.active is second
+    assert queue.admitted == {"anna": second}
+
+
 def test_exam_waits_for_the_model_but_random_tasks_do_not(api, tutor, monkeypatch):
     client = TestClient(api)
     queue = api.state.queue
+    queue.patience = 0
     turn = queue.admit("anna@example.com")
     body = {"allow_without_solution": True}
     task = client.post("/api/exam/next", json=body, headers=ANNA).json()

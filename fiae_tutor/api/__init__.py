@@ -14,6 +14,7 @@ from .presence import Presence
 from .ratelimit import RateLimiter
 from .routes import router
 
+RELEASE_SECONDS = 2
 STATUS_CODES = {
     "unauthorized": 401,
     "forbidden": 403,
@@ -42,7 +43,7 @@ def create_api(tutor: Tutor, authenticator: Authenticator | None = None) -> Fast
     api.state.authenticator = authenticator or Authenticator(tutor.settings)
     api.state.rate_limiter = RateLimiter(tutor.settings.rate_limit_per_minute)
     api.state.presence = Presence()
-    api.state.queue = FairQueue(tutor.settings.max_waiting_requests)
+    api.state.queue = FairQueue(tutor.settings.max_waiting_requests, patience=RELEASE_SECONDS)
     api.state.ingest_job = IngestJob(tutor, api.state.queue)
     api.include_router(router)
 

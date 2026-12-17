@@ -169,14 +169,14 @@ def chat(
 
     turn = queue.admit(user.key)
     presence.start_work()
-    return stream_events(events(), on_close=finish)
+    return stream_events(events(), on_disconnect=lambda: queue.abandon(turn), on_close=finish)
 
 
 def waiting_events(queue: FairQueue, turn: Turn) -> Iterator[Event]:
     if turn.ready.is_set():
         return
     while not turn.ready.is_set():
-        yield QueueEvent(position=queue.position(turn))
+        yield QueueEvent(position=queue.position(turn) if queue.waits_for_others(turn) else 0)
         turn.ready.wait(QUEUE_UPDATE_SECONDS)
     yield QueueEvent(position=0)
 

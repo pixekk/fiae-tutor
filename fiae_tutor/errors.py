@@ -6,6 +6,10 @@ def describe_safely(error: Exception) -> str:
     return f"{type(error).__name__}\n{''.join(traceback.format_tb(error.__traceback__))}"
 
 
+class RequestCancelled(Exception):
+    """Der Browser hat die Verbindung getrennt. Das Ergebnis will niemand mehr."""
+
+
 class TutorError(Exception):
     """Erwartbarer Fehler mit verständlicher Meldung für CLI und Web-UI.
 

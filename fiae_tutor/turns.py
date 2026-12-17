@@ -23,17 +23,23 @@ class Turn:
 
 
 class FairQueue:
-    def __init__(self, max_waiting: int):
+    def __init__(self, max_waiting: int, patience: float = 0):
         self.max_waiting = max_waiting
+        self.patience = patience
         self.active: Turn | None = None
         self.waiting: OrderedDict[str, deque[Turn]] = OrderedDict()
         self.admitted: dict[str, Turn] = {}
         self.lock = threading.RLock()
+        self.released = threading.Condition(self.lock)
 
     def admit(self, user: str) -> Turn:
-        """Für Anfragen von Nutzern: höchstens eine pro Nutzer und höchstens max_waiting in der Schlange."""
+        """Für Anfragen von Nutzern: höchstens eine pro Nutzer und höchstens max_waiting in der Schlange.
+
+        Bricht jemand ab und fragt sofort neu, kann die neue Frage vor dem Abbruch ankommen.
+        patience ist die Zeit in Sekunden, die sie darauf wartet.
+        """
         with self.lock:
-            if user in self.admitted:
+            if not self.released.wait_for(lambda: user not in self.admitted, self.patience):
                 raise TutorError(REQUEST_RUNNING, code="request_running")
             waiting = sum(not turn.ready.is_set() for turn in self.admitted.values())
             if self.active and waiting >= self.max_waiting:
@@ -51,10 +57,16 @@ class FairQueue:
                 self.waiting.move_to_end(self.active.user)
         return turn
 
-    def leave(self, turn: Turn) -> None:
+    def abandon(self, turn: Turn) -> None:
+        """Der Nutzer darf sofort neu fragen. Das Modell bleibt belegt, bis die Arbeit wirklich endet."""
         with self.lock:
             if self.admitted.get(turn.user) is turn:
                 del self.admitted[turn.user]
+                self.released.notify_all()
+
+    def leave(self, turn: Turn) -> None:
+        with self.lock:
+            self.abandon(turn)
             if turn is self.active:
                 self.start_next()
             elif turn in self.waiting.get(turn.user, ()):
@@ -78,6 +90,11 @@ class FairQueue:
             rounds = chain.from_iterable(zip_longest(*self.waiting.values()))
             order = [waiting for waiting in rounds if waiting]
             return order.index(turn) + 1 if turn in order else 0
+
+    def waits_for_others(self, turn: Turn) -> bool:
+        with self.lock:
+            is_behind_own = self.active is not None and self.active.user == turn.user
+            return self.position(turn) > (1 if is_behind_own else 0)
 
     def is_waiting(self) -> bool:
         with self.lock:

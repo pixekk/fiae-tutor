@@ -1,17 +1,26 @@
 """Dünner Client für die Ollama-HTTP-API. Mehr als zwei Endpunkte braucht RAG nicht."""
 
 import json
+import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 
 import httpx
 
 from .config import Settings
-from .errors import TutorError
+from .errors import RequestCancelled, TutorError
 
 Message = dict[str, str]
 EMBED_BATCH = 16
+cancellation: ContextVar[threading.Event | None] = ContextVar("cancellation", default=None)
+
+
+def stop_if_cancelled() -> None:
+    event = cancellation.get()
+    if event and event.is_set():
+        raise RequestCancelled
 
 
 @dataclass
@@ -43,6 +52,7 @@ class Ollama:
         """Wandelt Texte in Vektoren um. Ähnliche Bedeutung ergibt ähnliche Richtung im Raum."""
         vectors = []
         for start in range(0, len(texts), EMBED_BATCH):
+            stop_if_cancelled()
             batch = {"model": self.settings.embed_model, "input": texts[start : start + EMBED_BATCH]}
             with self.handle_errors(self.settings.embed_model):
                 response = self.http.post("/api/embed", json=batch)
@@ -71,6 +81,7 @@ class Ollama:
         }
         if schema:
             body["format"] = schema
+        stop_if_cancelled()
         with (
             self.handle_errors(self.settings.llm_model),
             self.http.stream("POST", "/api/chat", json=body) as response,
@@ -79,6 +90,7 @@ class Ollama:
                 response.read()
             response.raise_for_status()
             for line in response.iter_lines():
+                stop_if_cancelled()
                 event = json.loads(line)
                 if "error" in event:
                     raise TutorError(
